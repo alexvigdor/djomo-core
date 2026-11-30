@@ -32,6 +32,7 @@ import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.StaticType;
 import com.bigcloud.djomo.api.Model;
+import com.bigcloud.djomo.error.ModelException;
 
 import lombok.Builder;
 import lombok.Value;
@@ -124,7 +125,7 @@ public class PrimitiveTest {
 		json.fromString("-1..0", Double.class);
 	}
 
-	@Test(expectedExceptions = NumberFormatException.class)
+	@Test(expectedExceptions = ModelException.class)
 	public void testEmptyNumber() throws IOException {
 		Json json = new Json();
 		json.fromString("", Double.class);

@@ -29,12 +29,13 @@ import com.bigcloud.djomo.filter.FilterListModel;
  */
 public class OmitNullItemParser extends BaseParserFilter {
 
+	@SuppressWarnings("unchecked")
 	@Override
 	public Object parseList(ListModel model) {
 		return parser.parseList(new FilterListModel<>(model) {
 			@Override
 			public void parseItem(Object listMaker, Parser parser) {
-				var result = parser.parse(itemModel());
+				Object result = model.itemModel().convert(parser.parse());
 				if(result == null) {
 					return;
 				}
@@ -44,6 +45,5 @@ public class OmitNullItemParser extends BaseParserFilter {
 			}
 		});
 	}
-
 
 }

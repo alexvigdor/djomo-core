@@ -18,7 +18,6 @@ package com.bigcloud.djomo.test;
 import static org.testng.Assert.assertEquals;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,10 +29,9 @@ import java.util.stream.Collectors;
 import org.testng.annotations.Test;
 
 import com.bigcloud.djomo.Json;
+import com.bigcloud.djomo.StaticType;
 import com.bigcloud.djomo.api.Filters;
-import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.ParserFilter;
-import com.bigcloud.djomo.base.BaseVisitorFilter;
 import com.bigcloud.djomo.filter.parsers.FieldParser;
 import com.bigcloud.djomo.filter.parsers.IncludeParser;
 import com.bigcloud.djomo.filter.parsers.LimitParser;
@@ -182,6 +180,11 @@ public class TransformTest {
 		List vals = Json.fromString(value, List.class, new LimitParser(5), new OmitNullItemParser());
 		assertEquals(vals, Arrays.asList(1,2,3));
 		vals = Json.fromString(value, List.class, new OmitNullItemParser(), new LimitParser(5));
+		assertEquals(vals, Arrays.asList(1,2,3,4,5));
+		StaticType<List<Integer>> primitiveListType = new StaticType<List<Integer>>() {};
+		vals = Json.fromString(value, primitiveListType, new LimitParser(5), new OmitNullItemParser());
+		assertEquals(vals, Arrays.asList(1,2,3));
+		vals = Json.fromString(value, primitiveListType, new OmitNullItemParser(), new LimitParser(5));
 		assertEquals(vals, Arrays.asList(1,2,3,4,5));
 	}
 
