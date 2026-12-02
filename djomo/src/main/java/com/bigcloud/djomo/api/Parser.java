@@ -52,6 +52,6 @@ public interface Parser {
 	 */
 	CharSequence parseString();
 	UUID parseUUID();
-	Object parseNull();
+	boolean parseNull();
 	Models models();
 }

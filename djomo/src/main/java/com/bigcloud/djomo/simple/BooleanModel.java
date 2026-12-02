@@ -41,6 +41,9 @@ public class BooleanModel extends BaseModel<Boolean> {
 
 	@Override
 	public Boolean parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		return parser.parseBoolean();
 	}
 

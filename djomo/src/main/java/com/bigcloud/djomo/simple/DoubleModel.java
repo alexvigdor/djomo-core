@@ -59,6 +59,9 @@ public class DoubleModel extends NumberModel<Double> {
 
 	@Override
 	public Double parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		return parser.parseDouble();
 	}
 }

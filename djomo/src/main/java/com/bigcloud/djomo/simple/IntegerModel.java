@@ -47,6 +47,9 @@ public class IntegerModel extends NumberModel<Integer> {
 
 	@Override
 	public Integer parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		return parser.parseInt();
 	}
 }

@@ -37,6 +37,7 @@ import org.testng.annotations.Test;
 import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.Filters;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.internal.ByteBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
@@ -81,7 +82,7 @@ public class ReentrantJsonTest {
 	@Test
 	public void testNestedWriterCharSink() {
 		var sink = new CharArraySink();
-		var outer = new JsonWriter(MODELS, sink);
+		var outer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL);
 		outer.visitInt(1);
 		String inner = JSON.toString(Map.of("big", UTF8_DOC));
 		assertEquals(inner, "{\"big\":\"" + UTF8_DOC + "\"}");
@@ -94,7 +95,7 @@ public class ReentrantJsonTest {
 	public void testNestedWriterCharSinkVirtual() {
 		onVirtual(() -> {
 			var sink = new CharArraySink();
-			var outer = new JsonWriter(MODELS, sink);
+			var outer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL);
 			outer.visitInt(1);
 			String inner = JSON.toString(Map.of("big", UTF8_DOC));
 			assertEquals(inner, "{\"big\":\"" + UTF8_DOC + "\"}");
@@ -109,7 +110,7 @@ public class ReentrantJsonTest {
 	public void testNestedWriterUtf8Sink() {
 		var out1 = new ByteArrayOutputStream();
 		var out2 = new ByteArrayOutputStream();
-		var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1));
+		var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), NanOutputPolicy.NAN_AS_NULL);
 		outer.visitInt(1);
 		JSON.write(Map.of("big", UTF8_DOC), out2);
 		outer.visitInt(2);
@@ -123,7 +124,7 @@ public class ReentrantJsonTest {
 		onVirtual(() -> {
 			var out1 = new ByteArrayOutputStream();
 			var out2 = new ByteArrayOutputStream();
-			var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1));
+			var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), NanOutputPolicy.NAN_AS_NULL);
 			outer.visitInt(1);
 			JSON.write(Map.of("big", UTF8_DOC), out2);
 			outer.visitInt(2);
@@ -346,7 +347,7 @@ public class ReentrantJsonTest {
 		onVirtual(() -> {
 			int before = CharBufferPool.poolCount();
 			var sink = new CharArraySink();
-			var writer = new JsonWriter(MODELS, sink); // the ctor acquires the pair
+			var writer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL); // the ctor acquires the pair
 			int afterCtor = CharBufferPool.poolCount();
 			assertTrue(afterCtor >= before - 1 && afterCtor <= before, "the ctor's acquire must remove at most one pair");
 			writer.visit(ImmutableModel.builder().name("foo").enabled(true).count(5).build());

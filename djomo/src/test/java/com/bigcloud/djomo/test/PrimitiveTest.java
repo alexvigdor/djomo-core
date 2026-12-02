@@ -91,6 +91,14 @@ public class PrimitiveTest {
 	}
 
 	@Test
+	public void testNullPrimitiveWrappers() throws IOException {
+		PrimitiveWrappers ps = PrimitiveWrappers.builder().build();
+		String json = Json.toString(ps);
+		PrimitiveWrappers rt = Json.fromString(json, PrimitiveWrappers.class);
+		Assert.assertEquals(rt, ps);
+	}
+
+	@Test
 	public void testNumberBuffer() throws IOException {
 		Models models = new Models();
 		Map<String, Number> samples = Map.of("-387.2498e+13", -387.2498e+13, "-387.2498e+0", -387.2498, "-387.2", -387.2, "-387.", -387.0, "-3", -3.0);

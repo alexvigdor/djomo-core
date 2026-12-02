@@ -47,6 +47,9 @@ public class LongModel extends NumberModel<Long> {
 
 	@Override
 	public Long parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		return parser.parseLong();
 	}
 }

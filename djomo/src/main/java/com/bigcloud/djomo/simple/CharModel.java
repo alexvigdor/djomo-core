@@ -46,7 +46,11 @@ public class CharModel extends BaseModel<Character> {
 
 	@Override
 	public Character parse(Parser parser) {
-		return parser.parseString().charAt(0);
+		var str = parser.parseString();
+		if(str == null || str.length() == 0) {
+			return null;
+		}
+		return str.charAt(0);
 	}
 
 }

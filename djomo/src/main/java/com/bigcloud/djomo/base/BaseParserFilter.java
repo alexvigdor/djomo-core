@@ -93,7 +93,7 @@ public class BaseParserFilter implements ParserFilter, Cloneable {
 	}
 
 	@Override
-	public Object parseNull() {
+	public boolean parseNull() {
 		return parser.parseNull();
 	}
 

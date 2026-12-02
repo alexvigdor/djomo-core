@@ -49,6 +49,9 @@ public class FloatModel extends NumberModel<Float> {
 
 	@Override
 	public Float parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		return parser.parseFloat();
 	}
 }

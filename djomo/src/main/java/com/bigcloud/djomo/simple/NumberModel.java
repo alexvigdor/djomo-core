@@ -57,6 +57,9 @@ public class NumberModel<N extends Number> extends BaseModel<N> {
 
 	@Override
 	public N parse(Parser parser) {
+		if(parser.parseNull()) {
+			return null;
+		}
 		double d = parser.parseDouble();
 		if(Math.rint(d) == d && Double.isFinite(d)) {
 			// Down convert to the simplest representation

@@ -17,6 +17,7 @@ package com.bigcloud.djomo.json;
 
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.ListModel;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.io.CharSink;
@@ -26,8 +27,8 @@ public class IndentingJsonWriter extends BaseJsonWriter {
 	private final char[] indent;
 	private int depth = 0;
 
-	public IndentingJsonWriter(Models context, CharSink sink, String indent, VisitorFilterFactory... filters) {
-		super(context, sink, filters);
+	public IndentingJsonWriter(Models context, CharSink sink, NanOutputPolicy nanPolicy, String indent, VisitorFilterFactory... filters) {
+		super(context, sink, nanPolicy, filters);
 		this.indent = indent.toCharArray();
 	}
 

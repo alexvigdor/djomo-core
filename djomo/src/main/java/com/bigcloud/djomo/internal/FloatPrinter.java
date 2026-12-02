@@ -102,26 +102,6 @@ public class FloatPrinter {
 		// Step 1: Decode the floating point number, and unify normalized and subnormal
 		// cases.
 		// First, handle all the trivial cases.
-		if (Float.isNaN(val)) {
-			buf[index++] = 'N';
-			buf[index++] = 'a';
-			buf[index++] = 'N';
-			return index;
-		}
-		if (Float.isInfinite(val)) {
-			if (val == Double.NEGATIVE_INFINITY) {
-				buf[index++] = '-';
-			}
-			buf[index++] = 'I';
-			buf[index++] = 'n';
-			buf[index++] = 'f';
-			buf[index++] = 'i';
-			buf[index++] = 'n';
-			buf[index++] = 'i';
-			buf[index++] = 't';
-			buf[index++] = 'y';
-			return index;
-		}
 		int bits = Float.floatToIntBits(val);
 		if (bits == 0) {
 			buf[index++] = '0';

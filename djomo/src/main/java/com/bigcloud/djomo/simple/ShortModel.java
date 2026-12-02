@@ -44,6 +44,13 @@ public class ShortModel extends NumberModel<Short> {
 
 	@Override
 	public Short parse(Parser parser) {
-		return (short) parser.parseInt();
+		if(parser.parseNull()) {
+			return null;
+		}
+		int i = parser.parseInt();
+		if(i < Short.MIN_VALUE || i > Short.MAX_VALUE) {
+			throw new IllegalArgumentException("Value " + i + " is out of range for short");
+		}
+		return (short) i;
 	}
 }

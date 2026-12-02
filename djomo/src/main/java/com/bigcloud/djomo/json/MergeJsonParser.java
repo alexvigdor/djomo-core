@@ -89,10 +89,4 @@ public class MergeJsonParser extends JsonParser {
 		return po;
 	}
 
-	@Override
-	public Object parseNull() {
-		super.parseNull();
-		return mergeDestination;
-	}
-
 }

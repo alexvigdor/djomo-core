@@ -459,9 +459,9 @@ public class FieldTest {
 		}
 
 		@Override
-		public Object parseNull() {
+		public boolean parseNull() {
 			parseCalled = true;
-			return null;
+			return true;
 		}
 
 		@Override

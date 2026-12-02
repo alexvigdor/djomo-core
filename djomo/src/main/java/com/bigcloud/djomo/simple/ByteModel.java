@@ -44,7 +44,14 @@ public class ByteModel extends NumberModel<Byte> {
 
 	@Override
 	public Byte parse(Parser parser) {
-		return (byte) parser.parseInt();
+		if(parser.parseNull()) {
+			return null;
+		}
+		int i = parser.parseInt();
+		if(i < Byte.MIN_VALUE || i > Byte.MAX_VALUE) {
+			throw new IllegalArgumentException("Value " + i + " is out of range for byte");
+		}
+		return (byte) i;
 	}
 
 }

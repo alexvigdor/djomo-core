@@ -29,6 +29,7 @@ import com.bigcloud.djomo.annotation.Parse;
 import com.bigcloud.djomo.annotation.Visit;
 import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelFactory;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.api.VisitorFilter;
@@ -71,20 +72,22 @@ public class Json {
 	private final VisitorFilterFactory[] visitorFilters;
 	private final ParserFilterFactory[] parserFilters;
 	private final AnnotationProcessor annotationProcessor;
+	private final NanOutputPolicy nanPolicy;
 
 	public Json() {
 		this(new Models());
 	}
 
 	public Json(Models models) {
-		this(models, new AnnotationProcessor(models), new VisitorFilterFactory[0], new ParserFilterFactory[0]);
+		this(models, new AnnotationProcessor(models), new VisitorFilterFactory[0], new ParserFilterFactory[0], NanOutputPolicy.NAN_THROWS);
 	}
 
-	public Json(Models models, AnnotationProcessor annotationProcessor, VisitorFilterFactory[] visitorFilters, ParserFilterFactory[] parserFilters) {
+	public Json(Models models, AnnotationProcessor annotationProcessor, VisitorFilterFactory[] visitorFilters, ParserFilterFactory[] parserFilters, NanOutputPolicy nanPolicy) {
 		this.models = models;
 		this.visitorFilters = visitorFilters.clone();
 		this.parserFilters = parserFilters.clone();
 		this.annotationProcessor = annotationProcessor;
+		this.nanPolicy = nanPolicy;
 	}
 
 	public Models models() {
@@ -172,25 +175,25 @@ public class Json {
 	}
 
 	public void write(Object data, Writer writer, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new WriterSink(writer), filters(filters))) {
+		try (var jw = new JsonWriter(models, new WriterSink(writer), nanPolicy, filters(filters))) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, Writer writer, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new WriterSink(writer), indentChars, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, new WriterSink(writer), nanPolicy, indentChars, filters(filters))) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new Utf8StreamSink(out), filters(filters))) {
+		try (var jw = new JsonWriter(models, new Utf8StreamSink(out), nanPolicy, filters(filters))) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new Utf8StreamSink(out), indentChars, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, new Utf8StreamSink(out), nanPolicy, indentChars, filters(filters))) {
 			jw.visit(data);
 		}
 	}
@@ -217,7 +220,7 @@ public class Json {
 
 	public String toString(Object data, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new JsonWriter(models, sink, filters(filters))) {
+		try (var jw = new JsonWriter(models, sink, nanPolicy, filters(filters))) {
 			jw.visit(data);
 		}
 		return sink.toString();
@@ -225,7 +228,7 @@ public class Json {
 
 	public String toString(Object data, String indent, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new IndentingJsonWriter(models, sink, indent, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, sink, nanPolicy, indent, filters(filters))) {
 			jw.visit(data);
 		}
 		return sink.toString();
@@ -299,6 +302,7 @@ public class Json {
 		Models models;
 		ArrayDeque<Object> stages = new ArrayDeque<>();
 		ArrayDeque<Object> dependencies = new ArrayDeque<>();
+		NanOutputPolicy nanOutputPolicy = NanOutputPolicy.NAN_THROWS;
 
 		public JsonBuilder models(Models models) {
 			this.models = models;
@@ -316,6 +320,11 @@ public class Json {
 			for (ParserFilterFactory p : filters) {
 				stages.add(p);
 			}
+			return this;
+		}
+
+		public JsonBuilder nanOutputPolicy(NanOutputPolicy nanOutputPolicy) {
+			this.nanOutputPolicy = nanOutputPolicy;
 			return this;
 		}
 
@@ -367,7 +376,7 @@ public class Json {
 				}
 			}
 			return new Json(m, processor, visitorFilters.toArray(new VisitorFilterFactory[0]),
-					parserFilters.toArray(new ParserFilterFactory[0]));
+					parserFilters.toArray(new ParserFilterFactory[0]), nanOutputPolicy);
 		}
 	}
 }

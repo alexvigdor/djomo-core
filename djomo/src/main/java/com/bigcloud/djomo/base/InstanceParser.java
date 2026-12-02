@@ -141,8 +141,8 @@ public class InstanceParser extends BaseParser implements Parser {
 	}
 
 	@Override
-	public Object parseNull() {
-		return null;
+	public boolean parseNull() {
+		return source == null;
 	}
 
 	@Override

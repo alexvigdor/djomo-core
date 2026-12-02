@@ -99,26 +99,6 @@ public class DoublePrinter {
 		// Step 1: Decode the floating point number, and unify normalized and subnormal
 		// cases.
 		// First, handle all the trivial cases.
-		if (Double.isNaN(val)) {
-			buf[index++] = 'N';
-			buf[index++] = 'a';
-			buf[index++] = 'N';
-			return index;
-		}
-		if (Double.isInfinite(val)) {
-			if (val == Double.NEGATIVE_INFINITY) {
-				buf[index++] = '-';
-			}
-			buf[index++] = 'I';
-			buf[index++] = 'n';
-			buf[index++] = 'f';
-			buf[index++] = 'i';
-			buf[index++] = 'n';
-			buf[index++] = 'i';
-			buf[index++] = 't';
-			buf[index++] = 'y';
-			return index;
-		}
 		long bits = Double.doubleToLongBits(val);
 		if (bits == 0) {
 			buf[index++] = '0';

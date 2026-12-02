@@ -17,6 +17,7 @@ package com.bigcloud.djomo.json;
 
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.ListModel;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.io.CharSink;
@@ -29,8 +30,8 @@ import com.bigcloud.djomo.io.CharSink;
  */
 public class JsonWriter extends BaseJsonWriter implements AutoCloseable {
 
-	public JsonWriter(Models context, CharSink sink, VisitorFilterFactory... filters) {
-		super(context, sink, filters);
+	public JsonWriter(Models context, CharSink sink, NanOutputPolicy nanPolicy, VisitorFilterFactory... filters) {
+		super(context, sink, nanPolicy, filters);
 	}
 
 	@Override

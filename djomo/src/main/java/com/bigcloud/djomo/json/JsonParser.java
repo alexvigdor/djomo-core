@@ -208,7 +208,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		case 'f':
 			return parser.parseBoolean();
 		case 'n':
-			return parser.parseNull();
+			parser.parseNull();
+			return null;
 		default:
 			return models.numberModel.parse(parser);
 		}
@@ -221,7 +222,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		if (c != '{') {
 			if (c == 'n') {
 				--readPosition;
-				return parser.parseNull();
+				parser.parseNull();
+				return null;
 			}
 			throwUnexpected(c);
 		}
@@ -271,7 +273,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		if (c != '[') {
 			if (c == 'n') {
 				--readPosition;
-				return parser.parseNull();
+				parser.parseNull();
+				return null;
 			}
 			throwUnexpected(c);
 		}
@@ -294,11 +297,16 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	@Override
-	public Object parseNull() {
-		if ('n' == seekAdvance() && 'u' == seekAdvance() && 'l' == seekAdvance() && 'l' == seekAdvance()) {
-			return null;
+	public boolean parseNull() {
+		char c = seek();
+		if (c == 'n' ) {
+				if('u' == advancePeek() && 'l' == advancePeek() && 'l' == advancePeek()) {
+					advancePeek();
+					return true;
+				}
+				throw new ModelException("Expected null but found " + describe());
 		}
-		throw new ModelException("Expected null but found " + describe());
+		return false;
 	}
 
 	@Override
@@ -487,13 +495,19 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public float parseFloat() {
-		return (float) parseDouble();
+		var cas = parseString();
+		if(cas == null) {
+			return Float.NaN;
+		}
+		return (float) FloatingParser.parseNumber(cas.buffer, cas.start, cas.len);
 	}
 
 	@Override
 	public double parseDouble() {
-		seek();
-		var cas = parseNumericString();
+		var cas = parseString();
+		if(cas == null) {
+			return Double.NaN;
+		}
 		return FloatingParser.parseNumber(cas.buffer, cas.start, cas.len);
 	}
 
@@ -609,7 +623,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	@Override
-	public CharSequence parseString() {
+	public CharArraySequence parseString() {
 		final char c = seek();
 		if (c == '"') {
 			int rp = readPosition + 1;
@@ -633,9 +647,10 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			return parseCharSequence(rp, strPos);
 		}
 		if (c == 'n') {
-			return (CharSequence) parseNull();
+			parseNull();
+			return null;
 		}
-		if (c == '-' || ((char) (c - '0')) < 10) {
+		if (c == '-' || ((char) (c - '0')) < 10 || c == 'I' || c == 'N') {
 			return parseNumericString();
 		}
 		throw new ModelException("Expected starting quote " + describe());

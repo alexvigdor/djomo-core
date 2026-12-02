@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.UUID;
 
 import com.bigcloud.djomo.Models;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitor;
 import com.bigcloud.djomo.internal.CharBufferPool;
@@ -56,13 +57,15 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	protected final char[] buffer;
 	protected final char[] strBuffer;
 	protected final CharSink sink;
+	protected final NanOutputPolicy nanPolicy;
 	int pos = 0;
 	boolean first;
 	private boolean closed;
 
-	public BaseJsonWriter(Models context, CharSink sink, VisitorFilterFactory... filters) {
+	public BaseJsonWriter(Models context, CharSink sink, NanOutputPolicy nanPolicy, VisitorFilterFactory... filters) {
 		super(context, filters);
 		this.sink = sink;
+		this.nanPolicy = nanPolicy;
 		buffers = CharBufferPool.acquire();
 		buffer = buffers.io;
 		strBuffer = buffers.scratch;
@@ -361,13 +364,29 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	@Override
 	public void visitFloat(float value) {
 		var p = reserve(15);
-		pos = FloatPrinter.printFloat(value, buffer, p);
+		if(!Float.isFinite(value)) {
+			String output = nanPolicy.applyFloat(value);
+			int len = output.length();
+			output.getChars(0, len, buffer, p);
+			pos = p + len;
+		}
+		else {
+			pos = FloatPrinter.printFloat(value, buffer, p);
+		}
 	}
 
 	@Override
 	public void visitDouble(double value) {
 		var p = reserve(24);
-		pos = DoublePrinter.printDouble(value, buffer, p);
+		if(!Double.isFinite(value)) {
+			String output = nanPolicy.applyDouble(value);
+			int len = output.length();
+			output.getChars(0, len, buffer, p);
+			pos = p + len;
+		}
+		else {
+			pos = DoublePrinter.printDouble(value, buffer, p);
+		}
 	}
 
 	@Override

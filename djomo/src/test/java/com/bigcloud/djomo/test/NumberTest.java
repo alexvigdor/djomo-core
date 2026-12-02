@@ -22,11 +22,12 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import com.bigcloud.djomo.Json;
+import com.bigcloud.djomo.api.NanOutputPolicy;
 
 public class NumberTest {
 	@Test
 	public void testDoubles() throws IOException {
-		Json json = new Json();
+		Json json = Json.builder().nanOutputPolicy(NanOutputPolicy.NAN_AS_TOKEN).build();
 		for (int sign = 0; sign < 2; sign++) {
 			for (int exp = 0; exp < 2048; exp++) {
 				for (int mantissaBits = 0; mantissaBits < 52; mantissaBits++) {
@@ -56,7 +57,7 @@ public class NumberTest {
 
 	@Test
 	public void testFloats() throws IOException {
-		Json json = new Json();
+		Json json = Json.builder().nanOutputPolicy(NanOutputPolicy.NAN_AS_TOKEN).build();
 		for (int sign = 0; sign < 2; sign++) {
 			for (int exp = 0; exp < 256; exp++) {
 				for (int mantissaBits = 0; mantissaBits < 23; mantissaBits++) {
