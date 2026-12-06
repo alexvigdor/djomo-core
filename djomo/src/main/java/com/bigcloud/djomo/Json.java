@@ -15,7 +15,6 @@
  *******************************************************************************/
 package com.bigcloud.djomo;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
@@ -23,10 +22,12 @@ import java.io.StringReader;
 import java.io.Writer;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
-import java.util.Arrays;
 
 import com.bigcloud.djomo.annotation.Parse;
 import com.bigcloud.djomo.annotation.Visit;
+import com.bigcloud.djomo.api.config.JsonConfig;
+import com.bigcloud.djomo.api.config.JsonParserConfig;
+import com.bigcloud.djomo.api.config.JsonWriterConfig;
 import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelFactory;
 import com.bigcloud.djomo.api.NanOutputPolicy;
@@ -69,64 +70,70 @@ import com.bigcloud.djomo.json.MergeJsonParser;
 public class Json {
 
 	private final Models models;
-	private final VisitorFilterFactory[] visitorFilters;
-	private final ParserFilterFactory[] parserFilters;
 	private final AnnotationProcessor annotationProcessor;
-	private final NanOutputPolicy nanPolicy;
+	private final JsonParserConfig parserConfig;
+	private final JsonWriterConfig visitorConfig;
 
 	public Json() {
 		this(new Models());
 	}
 
-	public Json(Models models) {
-		this(models, new AnnotationProcessor(models), new VisitorFilterFactory[0], new ParserFilterFactory[0], NanOutputPolicy.NAN_THROWS);
+	public Json(JsonConfig config) {
+		this(new Models(), config);
 	}
 
-	public Json(Models models, AnnotationProcessor annotationProcessor, VisitorFilterFactory[] visitorFilters, ParserFilterFactory[] parserFilters, NanOutputPolicy nanPolicy) {
+	public Json(Models models) {
+		this(models, JsonConfig.DEFAULT, new AnnotationProcessor(models));
+	}
+
+	public Json(Models models, JsonConfig config) {
+		this(models, config, new AnnotationProcessor(models));
+	}
+
+	public Json(Models models, JsonConfig config, AnnotationProcessor annotationProcessor) {
 		this.models = models;
-		this.visitorFilters = visitorFilters.clone();
-		this.parserFilters = parserFilters.clone();
+		this.parserConfig = config.parserConfig();
+		this.visitorConfig = config.writerConfig();
 		this.annotationProcessor = annotationProcessor;
-		this.nanPolicy = nanPolicy;
 	}
 
 	public Models models() {
 		return models;
 	}
 
-	public Object read(Reader reader, ParserFilterFactory... filters) throws IOException {
+	public Object read(Reader reader, ParserFilterFactory... filters) {
 		return read(reader, (Model) null, filters);
 	}
 
-	public <T> T read(Reader reader, Class<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(Reader reader, Class<T> type, ParserFilterFactory... filters) {
 		Model<T> model = models.get(type);
 		return (T) read(reader, model, filters);
 	}
 
-	public <T> T read(Reader reader, StaticType<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(Reader reader, StaticType<T> type, ParserFilterFactory... filters) {
 		Model<T> model = models.get(type);
 		return type.getStaticType().cast(read(reader, model, filters));
 	}
 
-	public Object read(Reader reader, Type type, ParserFilterFactory... filters) throws IOException {
+	public Object read(Reader reader, Type type, ParserFilterFactory... filters) {
 		Model<?> model = models.get(type);
 		return read(reader, model, filters);
 	}
 
-	public <T> T read(Reader reader, T destination, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(Reader reader, T destination, ParserFilterFactory... filters) {
 		if(destination == null) {
-			try(var parser = new JsonParser(models, reader, filters(filters))) {
+			try (var parser = new JsonParser(models, reader, parserConfig, filters)) {
 				return (T) parser.parse();
 			}
 		}
 		var m = models;
-		try(var parser = new MergeJsonParser(m, reader, destination, filters(filters))) {
+		try (var parser = new MergeJsonParser(m, reader, parserConfig, destination, filters)) {
 			return (T) parser.parse(m.get(destination.getClass()));
 		}
 	}
 
 	private <T> T read(Reader reader, Model<T> definition, ParserFilterFactory... filters) {
-		try(JsonParser parser = new JsonParser(models, reader, filters(filters))){
+		try (JsonParser parser = new JsonParser(models, reader, parserConfig, filters)) {
 			if (definition == null) {
 				return (T) parser.parse();
 			}
@@ -134,93 +141,93 @@ public class Json {
 		}
 	}
 
-	public Object read(InputStream in, ParserFilterFactory... filters) throws IOException {
+	public Object read(InputStream in, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), filters);
 	}
 
-	public <T> T read(InputStream in, Class<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(InputStream in, Class<T> type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public <T> T read(InputStream in, StaticType<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(InputStream in, StaticType<T> type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public Object read(InputStream in, Type type, ParserFilterFactory... filters) throws IOException {
+	public Object read(InputStream in, Type type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public <T> T read(InputStream in, T destination, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(InputStream in, T destination, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), destination, filters);
 	}
 
-	public Object read(byte[] in, ParserFilterFactory... filters) throws IOException {
+	public Object read(byte[] in, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), filters);
 	}
 
-	public <T> T read(byte[] in, Class<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(byte[] in, Class<T> type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public <T> T read(byte[] in, StaticType<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public Object read(byte[] in, Type type, ParserFilterFactory... filters) throws IOException {
+	public Object read(byte[] in, Type type, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), type, filters);
 	}
 
-	public <T> T read(byte[] in, T destination, ParserFilterFactory... filters) throws IOException {
+	public <T> T read(byte[] in, T destination, ParserFilterFactory... filters) {
 		return read(new Utf8StreamReader(in), destination, filters);
 	}
 
 	public void write(Object data, Writer writer, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new WriterSink(writer), nanPolicy, filters(filters))) {
+		try (var jw = new JsonWriter(models, new WriterSink(writer), visitorConfig, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, Writer writer, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new WriterSink(writer), nanPolicy, indentChars, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, new WriterSink(writer), visitorConfig, indentChars, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new Utf8StreamSink(out), nanPolicy, filters(filters))) {
+		try (var jw = new JsonWriter(models, new Utf8StreamSink(out), visitorConfig, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new Utf8StreamSink(out), nanPolicy, indentChars, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, new Utf8StreamSink(out), visitorConfig, indentChars, filters)) {
 			jw.visit(data);
 		}
 	}
 
-	public Object fromString(String json, ParserFilterFactory... filters) throws IOException {
+	public Object fromString(String json, ParserFilterFactory... filters) {
 		return read(new StringReader(json), filters);
 	}
 
-	public <T> T fromString(String json, Class<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T fromString(String json, Class<T> type, ParserFilterFactory... filters) {
 		return read(new StringReader(json), type, filters);
 	}
 
-	public <T> T fromString(String json, StaticType<T> type, ParserFilterFactory... filters) throws IOException {
+	public <T> T fromString(String json, StaticType<T> type, ParserFilterFactory... filters) {
 		return read(new StringReader(json), type, filters);
 	}
 
-	public Object fromString(String json, Type type, ParserFilterFactory... filters) throws IOException {
+	public Object fromString(String json, Type type, ParserFilterFactory... filters) {
 		return read(new StringReader(json), type, filters);
 	}
 
-	public <T> T fromString(String json, T destination, ParserFilterFactory... filters) throws IOException {
+	public <T> T fromString(String json, T destination, ParserFilterFactory... filters) {
 		return read(new StringReader(json), destination, filters);
 	}
 
 	public String toString(Object data, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new JsonWriter(models, sink, nanPolicy, filters(filters))) {
+		try (var jw = new JsonWriter(models, sink, visitorConfig, filters)) {
 			jw.visit(data);
 		}
 		return sink.toString();
@@ -228,66 +235,18 @@ public class Json {
 
 	public String toString(Object data, String indent, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new IndentingJsonWriter(models, sink, nanPolicy, indent, filters(filters))) {
+		try (var jw = new IndentingJsonWriter(models, sink, visitorConfig, indent, filters)) {
 			jw.visit(data);
 		}
 		return sink.toString();
 	}
 
-	private VisitorFilterFactory[] filters(VisitorFilterFactory... filters) {
-		int numFilters = 0;
-		if (filters != null) {
-			numFilters = filters.length;
-		}
-		var vf = visitorFilters;
-		var vfl = vf.length;
-		var nl = numFilters + vfl;
-		if (nl == 0) {
-			// empty array
-			return vf;
-		}
-		if (vfl == 0) {
-			return filters;
-		}
-		if (filters != null) {
-			filters = Arrays.copyOf(filters, nl);
-		} else {
-			filters = new VisitorFilterFactory[nl];
-		}
-		for (int i = numFilters; i < nl; i++) {
-			filters[i] = vf[i - numFilters];
-		}
-		return filters;
-	}
-
-	private ParserFilterFactory[] filters(ParserFilterFactory... filters) {
-		int numFilters = 0;
-		if (filters != null) {
-			numFilters = filters.length;
-		}
-		var pf = parserFilters;
-		var pfl = pf.length;
-		var nl = numFilters + pfl;
-		if (nl == 0) {
-			// empty array
-			return pf;
-		}
-		if (pfl == 0) {
-			return filters;
-		}
-		if (filters != null) {
-			filters = Arrays.copyOf(filters, nl);
-		} else {
-			filters = new ParserFilterFactory[nl];
-		}
-		for (int i = numFilters; i < nl; i++) {
-			filters[i] = pf[i - numFilters];
-		}
-		return filters;
-	}
-
 	public static JsonBuilder builder() {
-		return new JsonBuilder();
+		return builder(JsonConfig.DEFAULT);
+	}
+
+	public static JsonBuilder builder(JsonConfig config) {
+		return new JsonBuilder(config);
 	}
 
 	public AnnotationProcessor getAnnotationProcessor() {
@@ -303,6 +262,18 @@ public class Json {
 		ArrayDeque<Object> stages = new ArrayDeque<>();
 		ArrayDeque<Object> dependencies = new ArrayDeque<>();
 		NanOutputPolicy nanOutputPolicy = NanOutputPolicy.NAN_THROWS;
+		int docLimit = -1;
+
+		public JsonBuilder(JsonConfig config) {
+			docLimit = config.parserConfig().docLimit();
+			nanOutputPolicy = config.writerConfig().nanOutputPolicy();
+			for(var pf: config.parserConfig().parserFilters()) {
+				stages.add(pf);
+			}
+			for(var vf: config.writerConfig().visitorFilters()) {
+				stages.add(vf);
+			}
+		}
 
 		public JsonBuilder models(Models models) {
 			this.models = models;
@@ -325,6 +296,11 @@ public class Json {
 
 		public JsonBuilder nanOutputPolicy(NanOutputPolicy nanOutputPolicy) {
 			this.nanOutputPolicy = nanOutputPolicy;
+			return this;
+		}
+
+		public JsonBuilder docLimit(int docLimit) {
+			this.docLimit = docLimit;
 			return this;
 		}
 
@@ -375,8 +351,9 @@ public class Json {
 					}
 				}
 			}
-			return new Json(m, processor, visitorFilters.toArray(new VisitorFilterFactory[0]),
-					parserFilters.toArray(new ParserFilterFactory[0]), nanOutputPolicy);
+			return new Json(m,
+					new JsonConfig(new JsonParserConfig(docLimit, parserFilters.toArray(new ParserFilterFactory[0])),
+							new JsonWriterConfig(nanOutputPolicy, visitorFilters.toArray(new VisitorFilterFactory[0]))), processor);
 		}
 	}
 }

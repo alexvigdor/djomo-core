@@ -107,22 +107,12 @@ public class PrimitiveTest {
 		String prefixStr = new String(prefix);
 		Json json = new Json();
 		samples.forEach((str, num) -> {
-			Double val;
-			try {
-				val = json.fromString(prefixStr+str, Double.class);
-			} catch (IOException e) {
-				throw new RuntimeException(e);
-			}
+			Double val = json.fromString(prefixStr+str, Double.class);
 			Assert.assertEquals(val, num);
 		});
 		var listDoubleType = new StaticType<List<Double>>() {};
 		samples.forEach((str, num) -> {
-			List<Double> val;
-			try {
-				val = (List<Double>) json.fromString("["+prefixStr+str+"]", listDoubleType);
-			} catch (IOException e) {
-				throw new RuntimeException(e);
-			}
+			List<Double> val = (List<Double>) json.fromString("["+prefixStr+str+"]", listDoubleType);
 			Assert.assertEquals(val.get(0), num);
 		});
 	}

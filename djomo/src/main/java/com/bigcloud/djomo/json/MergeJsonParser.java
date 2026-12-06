@@ -22,11 +22,12 @@ import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.ParserFilterFactory;
+import com.bigcloud.djomo.api.config.JsonParserConfig;
 
 public class MergeJsonParser extends JsonParser {
-	public MergeJsonParser(Models context, Reader input, Object destination,
+	public MergeJsonParser(Models context, Reader input, JsonParserConfig config, Object destination,
 			ParserFilterFactory... filters) {
-		super(context, input, filters);
+		super(context, input, config, filters);
 		this.mergeDestination = destination;
 	}
 

@@ -28,25 +28,27 @@ import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.api.TemporalType;
+import com.bigcloud.djomo.api.config.JsonParserConfig;
 import com.bigcloud.djomo.base.BaseParser;
 import com.bigcloud.djomo.error.ModelException;
 import com.bigcloud.djomo.internal.CharArraySequence;
 import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
 import com.bigcloud.djomo.internal.FloatingParser;
+import com.bigcloud.djomo.io.DocLimitingReader;
 
 public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	// Scale to 9 digits: index 0 (0 digits) to index 9 (9 digits)
 	private static final int[] SCALE = { 0, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000, 100, 10, 1 };
 
 	/**
-	 * Default limit on how many consecutive non-token characters (whitespace or
+	 * Limit on how many consecutive non-token characters (whitespace or
 	 * ',') {@link #seek()} will skip before giving up and throwing a
 	 * {@link ModelException}. A stream consisting only of non-token characters (for
 	 * example, a maliciously endless input) would otherwise pin {@code seek()}
 	 * forever.
 	 */
-	public static final int DEFAULT_SEEK_LIMIT = 10_000;
+	private static final int SEEK_LIMIT = 10_000;
 
 	protected final CharPair buffers;
 	final char[] input;
@@ -55,21 +57,15 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	protected final Reader source;
 	protected int readPosition;
 	protected int inputLength;
-	private final int seekLimit;
 	private boolean closed;
 
-	public JsonParser(Models context, Reader source, ParserFilterFactory... filters) {
-		this(context, source, DEFAULT_SEEK_LIMIT, filters);
-	}
-
-	public JsonParser(Models context, Reader source, int seekLimit, ParserFilterFactory... filters) {
-		super(context, filters);
-		this.source = source;
+	public JsonParser(Models context, Reader source, JsonParserConfig config, ParserFilterFactory... filters) {
+		super(context, config.mergeParserFilters(filters));
+		this.source = config.docLimit() > 0 ? new DocLimitingReader(source, config.docLimit()) : source;
 		buffers = CharBufferPool.acquire();
 		input = buffers.io;
 		overflow = buffers.scratch;
 		charArraySequence = new CharArraySequence(input);
-		this.seekLimit = seekLimit;
 	}
 
 	@Override
@@ -81,12 +77,14 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	private boolean refill() {
+		int len = 0;
 		try {
-			inputLength = source.read(input);
+			len = source.read(input, 0 , CharBufferPool.IO_BUFFER_SIZE);
 		} catch (IOException e) {
 			throw new ModelException("Error reading input", e);
 		}
-		if (inputLength == -1) {
+		inputLength = len;
+		if (len == -1) {
 			return false;
 		}
 		readPosition = 0;
@@ -160,7 +158,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		refillStrict();
 		var buf = input;
 		int rp = 0;
-		int limit = seekLimit;
+		int limit = SEEK_LIMIT;
 		while (true) {
 			int wp = inputLength;
 			int start = rp;
@@ -173,7 +171,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			}
 			// no token in this buffer; account for the characters skipped
 			if ((limit -= wp - start) < 0) {
-				throw new ModelException("No token found after " + seekLimit + " characters, the input is suspicious");
+				throw new ModelException("No token found after " + SEEK_LIMIT + " characters, the input is suspicious");
 			}
 			refillStrict();
 			rp = 0;
@@ -255,7 +253,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		}
 	}
 
-	private void throwUnexpected(char c) {
+	private ModelException throwUnexpected(char c) {
 		throw new ModelException("Unexpected character " + c + " in " + describe());
 	}
 
@@ -520,7 +518,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		if ('f' == c && 'a' == peekAdvance() && 'l' == peekAdvance() && 's' == peekAdvance() && 'e' == peekAdvance()) {
 			return false;
 		}
-		throw new ModelException("Expected boolean but found " + describe());
+		throw throwUnexpected(c);
 	}
 
 	@Override

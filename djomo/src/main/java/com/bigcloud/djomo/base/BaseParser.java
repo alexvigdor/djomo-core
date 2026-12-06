@@ -37,8 +37,8 @@ public abstract class BaseParser implements Parser {
 		this.models = models;
 		Parser end = this;
 		if (filters != null) {
-			for (int i = 0; i < filters.length; i++) {
-				ParserFilter filter = filters[i].newParserFilter();
+			for (ParserFilterFactory factory : filters) {
+				ParserFilter filter = factory.newParserFilter();
 				filter.filter(end);
 				end = filter;
 			}

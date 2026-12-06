@@ -25,6 +25,7 @@
 module com.bigcloud.djomo {
 	exports com.bigcloud.djomo;
 	exports com.bigcloud.djomo.api;
+	exports com.bigcloud.djomo.api.config;
 	exports com.bigcloud.djomo.api.parsers;
 	exports com.bigcloud.djomo.api.visitors;
 	exports com.bigcloud.djomo.annotation;

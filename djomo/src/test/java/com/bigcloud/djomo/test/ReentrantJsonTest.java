@@ -38,6 +38,7 @@ import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.Filters;
 import com.bigcloud.djomo.api.NanOutputPolicy;
+import com.bigcloud.djomo.api.config.JsonConfig;
 import com.bigcloud.djomo.internal.ByteBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
@@ -82,7 +83,7 @@ public class ReentrantJsonTest {
 	@Test
 	public void testNestedWriterCharSink() {
 		var sink = new CharArraySink();
-		var outer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL);
+		var outer = new JsonWriter(MODELS, sink, JsonConfig.DEFAULT.writerConfig());
 		outer.visitInt(1);
 		String inner = JSON.toString(Map.of("big", UTF8_DOC));
 		assertEquals(inner, "{\"big\":\"" + UTF8_DOC + "\"}");
@@ -95,7 +96,7 @@ public class ReentrantJsonTest {
 	public void testNestedWriterCharSinkVirtual() {
 		onVirtual(() -> {
 			var sink = new CharArraySink();
-			var outer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL);
+			var outer = new JsonWriter(MODELS, sink, JsonConfig.DEFAULT.writerConfig());
 			outer.visitInt(1);
 			String inner = JSON.toString(Map.of("big", UTF8_DOC));
 			assertEquals(inner, "{\"big\":\"" + UTF8_DOC + "\"}");
@@ -110,7 +111,7 @@ public class ReentrantJsonTest {
 	public void testNestedWriterUtf8Sink() {
 		var out1 = new ByteArrayOutputStream();
 		var out2 = new ByteArrayOutputStream();
-		var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), NanOutputPolicy.NAN_AS_NULL);
+		var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), JsonConfig.DEFAULT.writerConfig());
 		outer.visitInt(1);
 		JSON.write(Map.of("big", UTF8_DOC), out2);
 		outer.visitInt(2);
@@ -124,7 +125,7 @@ public class ReentrantJsonTest {
 		onVirtual(() -> {
 			var out1 = new ByteArrayOutputStream();
 			var out2 = new ByteArrayOutputStream();
-			var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), NanOutputPolicy.NAN_AS_NULL);
+			var outer = new JsonWriter(MODELS, new Utf8StreamSink(out1), JsonConfig.DEFAULT.writerConfig());
 			outer.visitInt(1);
 			JSON.write(Map.of("big", UTF8_DOC), out2);
 			outer.visitInt(2);
@@ -210,8 +211,8 @@ public class ReentrantJsonTest {
 
 	@Test
 	public void testTwoOpenParsersBothParse() throws Exception {
-		var p1 = new JsonParser(MODELS, new StringReader("{\"a\":\"" + "x".repeat(9_000) + "\"}"));
-		var p2 = new JsonParser(MODELS, new StringReader("{\"b\":\"" + "y".repeat(3_000) + "\"}"));
+		var p1 = new JsonParser(MODELS, new StringReader("{\"a\":\"" + "x".repeat(9_000) + "\"}"), JsonConfig.DEFAULT.parserConfig());
+		var p2 = new JsonParser(MODELS, new StringReader("{\"b\":\"" + "y".repeat(3_000) + "\"}"), JsonConfig.DEFAULT.parserConfig());
 		try {
 			@SuppressWarnings("unchecked")
 			Map<String, Object> m2 = (Map<String, Object>) p2.parse();
@@ -228,8 +229,8 @@ public class ReentrantJsonTest {
 	@Test
 	public void testTwoOpenParsersBothParseVirtual() {
 		onVirtual(() -> {
-			var p1 = new JsonParser(MODELS, new StringReader("{\"a\":\"" + "x".repeat(9_000) + "\"}"));
-			var p2 = new JsonParser(MODELS, new StringReader("{\"b\":\"" + "y".repeat(3_000) + "\"}"));
+			var p1 = new JsonParser(MODELS, new StringReader("{\"a\":\"" + "x".repeat(9_000) + "\"}"), JsonConfig.DEFAULT.parserConfig());
+			var p2 = new JsonParser(MODELS, new StringReader("{\"b\":\"" + "y".repeat(3_000) + "\"}"), JsonConfig.DEFAULT.parserConfig());
 			try {
 				@SuppressWarnings("unchecked")
 				Map<String, Object> m2 = (Map<String, Object>) p2.parse();
@@ -264,14 +265,10 @@ public class ReentrantJsonTest {
 				Filters.parseString(parser -> {
 					CharSequence cs = parser.parseString();
 					if (fired.compareAndSet(false, true) && cs.length() > 1_000) {
-						try {
-							@SuppressWarnings("unchecked")
-							Map<?, ?> inner = (Map<?, ?>) JSON.read(new StringReader(innerDoc), Map.class);
-							assertEquals(inner.size(), 1);
-							assertEquals(inner.get("k").toString(), b);
-						} catch (IOException e) {
-							throw new AssertionError("nested read inside the re-entrant parse failed", e);
-						}
+						@SuppressWarnings("unchecked")
+						Map<?, ?> inner = (Map<?, ?>) JSON.read(new StringReader(innerDoc), Map.class);
+						assertEquals(inner.size(), 1);
+						assertEquals(inner.get("k").toString(), b);
 					}
 					return cs;
 				}));
@@ -296,14 +293,9 @@ public class ReentrantJsonTest {
 						Filters.parseString(parser -> {
 							CharSequence cs = parser.parseString();
 							if (fired.compareAndSet(false, true) && cs.length() > 1_000) {
-								try {
-									@SuppressWarnings("unchecked")
-									Map<?, ?> inner = (Map<?, ?>) JSON.read(new StringReader(innerDoc), Map.class);
-									assertEquals(inner.size(), 1);
-									assertEquals(inner.get("k").toString(), b);
-								} catch (IOException e) {
-									throw new AssertionError("nested read inside the re-entrant parse failed", e);
-								}
+								Map<?, ?> inner = (Map<?, ?>) JSON.read(new StringReader(innerDoc), Map.class);
+								assertEquals(inner.size(), 1);
+								assertEquals(inner.get("k").toString(), b);
 							}
 							return cs;
 						}));
@@ -347,7 +339,7 @@ public class ReentrantJsonTest {
 		onVirtual(() -> {
 			int before = CharBufferPool.poolCount();
 			var sink = new CharArraySink();
-			var writer = new JsonWriter(MODELS, sink, NanOutputPolicy.NAN_AS_NULL); // the ctor acquires the pair
+			var writer = new JsonWriter(MODELS, sink, JsonConfig.DEFAULT.writerConfig()); // the ctor acquires the pair
 			int afterCtor = CharBufferPool.poolCount();
 			assertTrue(afterCtor >= before - 1 && afterCtor <= before, "the ctor's acquire must remove at most one pair");
 			writer.visit(ImmutableModel.builder().name("foo").enabled(true).count(5).build());
@@ -363,7 +355,7 @@ public class ReentrantJsonTest {
 	public void testParserCloseReleasesPairOnce() {
 		onVirtual(() -> {
 			int before = CharBufferPool.poolCount();
-			var parser = new JsonParser(MODELS, new StringReader("{\"count\":5,\"enabled\":true,\"name\":\"foo\"}"));
+			var parser = new JsonParser(MODELS, new StringReader("{\"count\":5,\"enabled\":true,\"name\":\"foo\"}"), JsonConfig.DEFAULT.parserConfig());
 			int afterCtor = CharBufferPool.poolCount();
 			assertTrue(afterCtor >= before - 1 && afterCtor <= before, "the ctor's acquire must remove at most one pair");
 			Object result = parser.parse();

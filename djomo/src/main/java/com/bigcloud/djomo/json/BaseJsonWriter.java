@@ -28,6 +28,7 @@ import java.util.UUID;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
+import com.bigcloud.djomo.api.config.JsonWriterConfig;
 import com.bigcloud.djomo.base.BaseVisitor;
 import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
@@ -62,10 +63,10 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	boolean first;
 	private boolean closed;
 
-	public BaseJsonWriter(Models context, CharSink sink, NanOutputPolicy nanPolicy, VisitorFilterFactory... filters) {
-		super(context, filters);
+	public BaseJsonWriter(Models context, CharSink sink, JsonWriterConfig config, VisitorFilterFactory... filters) {
+		super(context, config.mergeVisitorFilters(filters));
+		this.nanPolicy = config.nanOutputPolicy();
 		this.sink = sink;
-		this.nanPolicy = nanPolicy;
 		buffers = CharBufferPool.acquire();
 		buffer = buffers.io;
 		strBuffer = buffers.scratch;
