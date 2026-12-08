@@ -39,6 +39,7 @@ import com.bigcloud.djomo.api.VisitorTypedFilterFactory;
 import com.bigcloud.djomo.error.AnnotationException;
 import com.bigcloud.djomo.filter.parsers.PathParser;
 import com.bigcloud.djomo.filter.visitors.PathVisitor;
+import com.bigcloud.djomo.path.PathException;
 
 /**
  * Responsible for converting Visit and Parse annotations into FilterVisitors
@@ -150,12 +151,12 @@ public class AnnotationProcessor {
 
 			} else if (!pathBuilder.isEmpty()) {
 				// add it as path with wildcard to maintain order
-				pathBuilder.filter("**", filterParser);
+				pathBuilder.filter("$..*", filterParser);
 			} else {
 				filters.add(filterParser);
 			}
 		} catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException
-				| SecurityException e) {
+				| SecurityException | PathException e) {
 			throw new AnnotationException("Unable to make FilterParser from annotation " + deser, e);
 		}
 	}
@@ -253,12 +254,12 @@ public class AnnotationProcessor {
 				}
 			} else if (!pathBuilder.isEmpty()) {
 				// add it as path with wildcard to maintain order
-				pathBuilder.filter("**", filterVisitor);
+				pathBuilder.filter("$..*", filterVisitor);
 			} else {
 				filters.add(filterVisitor);
 			}
 		} catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException
-				| SecurityException e) {
+				| SecurityException | PathException e) {
 			throw new AnnotationException("Unable to make FilterVisitor from annotation " + ser, e);
 		}
 	}

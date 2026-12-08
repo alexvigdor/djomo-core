@@ -59,9 +59,9 @@ public class TransformTest {
 						"a", map("foo","car", "b", Map.of("foo", "jar")),
 						"c", map("foo","far","d",Map.of("foo", "par")));
 		PathVisitor filter = PathVisitor.builder()
-				.filter("**.foo", Filters.visitString((s, visitor) -> visitor.visitString(s.toString().toUpperCase())))
-				.filter("a.**.foo",  Filters.visitString((s, visitor) -> visitor.visitString(s.toString().concat(s.toString()))))
-				.filter("*.foo", Filters.visitString((s, visitor) -> visitor.visitString(s.subSequence(1, s.length()))))
+				.filter("$..foo", Filters.visitString((s, visitor) -> visitor.visitString(s.toString().toUpperCase())))
+				.filter("$.a..foo",  Filters.visitString((s, visitor) -> visitor.visitString(s.toString().concat(s.toString()))))
+				.filter("$.*.foo", Filters.visitString((s, visitor) -> visitor.visitString(s.subSequence(1, s.length()))))
 				.build();
 		String json = Json.toString(sample, filter);
 		assertEquals(json,"{\"foo\":\"BAR\",\"a\":{\"foo\":\"ARCAR\",\"b\":{\"foo\":\"JARJAR\"}},\"c\":{\"foo\":\"AR\",\"d\":{\"foo\":\"PAR\"}}}");
@@ -133,9 +133,9 @@ public class TransformTest {
 	@Test public void testListTransform() throws IOException {
 		List vals = List.of(1,2,3);
 		String out = Json.toString(vals, PathVisitor.builder()
-			.filter("[*]", Filters.visitInt((n, visitor) -> visitor.visitInt((n)+10*(n))))
-			.filter("[0]",  Filters.visitInt((n, visitor) -> visitor.visitInt(100*(n))))
-			.filter("[1]",  Filters.visitInt((n, visitor) -> visitor.visitInt(10*(n))))
+			.filter("$[*]", Filters.visitInt((n, visitor) -> visitor.visitInt((n)+10*(n))))
+			.filter("$[0]",  Filters.visitInt((n, visitor) -> visitor.visitInt(100*(n))))
+			.filter("$[1]",  Filters.visitInt((n, visitor) -> visitor.visitInt(10*(n))))
 				.build());
 		assertEquals(out, "[1100,220,33]");
 	}
@@ -155,9 +155,9 @@ public class TransformTest {
 		String json = Json.toString(vals, new LimitVisitor(5));
 		assertEquals(json, "[1,2,[3,31,32,[33,331,332,333,334],34],4,5]");
 		json = Json.toString(vals, PathVisitor.builder()
-				.filter("", new LimitVisitor(4))
-				.filter("[*]", new LimitVisitor(6))
-				.filter("[*][*]", new LimitVisitor(3))
+				.filter("$", new LimitVisitor(4))
+				.filter("$[*]", new LimitVisitor(6))
+				.filter("$[*][*]", new LimitVisitor(3))
 				.build());
 		assertEquals(json, "[1,2,[3,31,32,[33,331,332],34,35],4]");
 	}
@@ -168,9 +168,9 @@ public class TransformTest {
 		assertEquals(vals, Arrays.asList(1,2,3,4));
 		value = "[1,2,[3,31,32,[33,331,332,333,334,335,336,337],34,35,36,37],4,5,6,7]";
 		vals = Json.fromString(value, List.class, PathParser.builder()
-				.filter("", new LimitParser(4))
-				.filter("[*]", new LimitParser(6))
-				.filter("[*][*]", new LimitParser(3))
+				.filter("$", new LimitParser(4))
+				.filter("$[*]", new LimitParser(6))
+				.filter("$[*][*]", new LimitParser(3))
 				.build());
 		assertEquals(vals,Arrays.asList(1,2, Arrays.asList(3,31,32,Arrays.asList(33,331,332),34,35),4));
 	}
@@ -207,10 +207,10 @@ public class TransformTest {
 				.leeks(vals)
 				.build();
 		String json = Json.toString(val, PathVisitor.builder()
-				.filter(".", new OmitNullFieldVisitor())
-				.filter("loos", Filters.visitObject((object, model, visitor) -> 
+				.filter("$", new OmitNullFieldVisitor())
+				.filter("$.loos", Filters.visitObject((object, model, visitor) -> 
 					visitor.visitObject(excludeABC((Map<?,?>)object), model)))
-				.filter("leeks", new OmitNullFieldVisitor())
+				.filter("$.leeks", new OmitNullFieldVisitor())
 				.build());
 		assertEquals(json, "{\"foos\":[\"a\",null,\"b\"],\"leeks\":{\"abc\":\"123\",\"xyz\":\"456\"},\"loos\":{\"jkl\":null,\"xyz\":\"456\"}}");
 	}

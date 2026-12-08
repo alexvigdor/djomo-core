@@ -37,6 +37,15 @@ import com.bigcloud.djomo.api.ParserFilterFactory;
 @Target({ElementType.PARAMETER, ElementType.TYPE})
 public @interface Parse {
 	Class<? extends ParserFilterFactory> value();
+	/**
+	 * Optional JSONPath query patterns (RFC 9535, in the subset djomo
+	 * supports, for example {@code $.a..b[0]}) limiting the paths at
+	 * which the filter applies; when no patterns are given the filter
+	 * applies at all paths.  Patterns are parsed when the filter is
+	 * configured, and a pattern outside the supported subset (filter
+	 * expressions, functions, or negative indices) or malformed fails fast
+	 * with a {@code com.bigcloud.djomo.path.PathException}.
+	 */
 	String[] path() default {};
 	String[] arg() default {};
 	Class<? extends Object> type() default Object.class;

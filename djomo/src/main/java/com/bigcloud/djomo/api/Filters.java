@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+import java.time.temporal.TemporalAccessor;
+
 import com.bigcloud.djomo.api.parsers.BooleanParser;
 import com.bigcloud.djomo.api.parsers.DoubleParser;
 import com.bigcloud.djomo.api.parsers.FloatParser;
@@ -24,6 +26,8 @@ import com.bigcloud.djomo.api.parsers.LongParser;
 import com.bigcloud.djomo.api.parsers.ModelParser;
 import com.bigcloud.djomo.api.parsers.ObjectParser;
 import com.bigcloud.djomo.api.parsers.StringParser;
+import com.bigcloud.djomo.api.parsers.TemporalParser;
+import com.bigcloud.djomo.api.parsers.UuidParser;
 import com.bigcloud.djomo.api.visitors.BooleanVisitor;
 import com.bigcloud.djomo.api.visitors.DoubleVisitor;
 import com.bigcloud.djomo.api.visitors.FloatVisitor;
@@ -33,6 +37,8 @@ import com.bigcloud.djomo.api.visitors.LongVisitor;
 import com.bigcloud.djomo.api.visitors.ModelVisitor;
 import com.bigcloud.djomo.api.visitors.ObjectVisitor;
 import com.bigcloud.djomo.api.visitors.StringVisitor;
+import com.bigcloud.djomo.api.visitors.TemporalVisitor;
+import com.bigcloud.djomo.api.visitors.UuidVisitor;
 
 /**
  * Convenience method for converting functional interface implementations into
@@ -86,6 +92,18 @@ public interface Filters {
 		return modelVisitor.newVisitorFilter(type);
 	}
 
+	static VisitorFilter visitUUID(UuidVisitor uuidVisitor) {
+		return uuidVisitor.newVisitorFilter();
+	}
+
+	static VisitorFilter visitTemporal(TemporalVisitor<?> temporalVisitor) {
+		return temporalVisitor.newVisitorFilter();
+	}
+
+	static <T extends TemporalAccessor> VisitorFilter visitTemporal(Class<T> type, TemporalVisitor<T> temporalVisitor) {
+		return temporalVisitor.newVisitorFilter(type);
+	}
+
 	static ParserFilter parseInt(IntParser intParser) {
 		return intParser.newParserFilter();
 	}
@@ -128,5 +146,17 @@ public interface Filters {
 
 	static <T> ParserFilter parseModel(Class<T> type, ModelParser<T> objectParser) {
 		return objectParser.newParserFilter(type);
+	}
+
+	static ParserFilter parseUUID(UuidParser uuidParser) {
+		return uuidParser.newParserFilter();
+	}
+
+	static ParserFilter parseTemporal(TemporalParser<?> temporalParser) {
+		return temporalParser.newParserFilter();
+	}
+
+	static <T extends TemporalAccessor> ParserFilter parseTemporal(Class<T> type, TemporalParser<T> temporalParser) {
+		return temporalParser.newParserFilter(type);
 	}
 }

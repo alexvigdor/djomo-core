@@ -15,38 +15,24 @@
  *******************************************************************************/
 package com.bigcloud.djomo.path;
 
+/**
+ * A node in the live path of a document being parsed or visited, i.e. the
+ * chain of object members and list items from the document root to the
+ * current position.
+ *
+ * <p>
+ * Path filters ({@code PathParser}, {@code PathVisitor}) maintain the current
+ * element of this chain while streaming, and match it against the
+ * {@link PathQuery JSONPath queries} they were configured with.
+ * </p>
+ *
+ * @author Alex Vigdor
+ *
+ */
 public interface PathElement {
+	/**
+	 * @return the parent of this element, or {@code null} if this is the
+	 *         document root
+	 */
 	PathElement getParent();
-	boolean matches(PathElement path);
-	
-	static PathElement parse(String path) {
-		String[] parts = path.split("\\.|\\[");
-		PathElement current = new RootElement();
-		for(String part: parts) {
-			if(part.endsWith("]")) {
-				String index = part.substring(0, part.length() - 1);
-				if ("*".equals(index)) {
-					current = new AnyListElement(current);
-				}
-				else {
-					ListElement el = new ListElement(current);
-					el.setIndex(Integer.parseInt(index));
-					current = el;
-				}
-			}
-			else {
-				if("*".equals(part)) {
-					current = new AnyFieldElement(current);
-				}
-				else if("**".equals(part)) {
-					current = new AnyElements(current);
-				}
-				else if(!part.isEmpty()){
-					current = new FieldElement(current, part);
-				}
-			}
-		}
-		return current;
-	}
-
 }

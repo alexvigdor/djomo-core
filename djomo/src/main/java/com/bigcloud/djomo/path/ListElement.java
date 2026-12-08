@@ -15,6 +15,12 @@
  *******************************************************************************/
 package com.bigcloud.djomo.path;
 
+/**
+ * A live path node for a list item, tracked by its zero-based index.
+ *
+ * @author Alex Vigdor
+ *
+ */
 public class ListElement implements PathElement {
 	final PathElement parent;
 	int index;
@@ -33,20 +39,6 @@ public class ListElement implements PathElement {
 	
 	public void increment() {
 		index++;
-	}
-
-	@Override
-	public boolean matches(PathElement path) {
-		if(path instanceof ListElement) {
-			if(index == -1) {
-				return parent.matches(path.getParent());
-			}
-			ListElement lpath = (ListElement) path;
-			if(lpath.index == index) {
-				return parent.matches(path.getParent());
-			}
-		}
-		return false;
 	}
 
 	@Override

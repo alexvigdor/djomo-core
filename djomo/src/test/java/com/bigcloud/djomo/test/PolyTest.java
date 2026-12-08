@@ -118,7 +118,7 @@ public class PolyTest {
 	@Test
 	public void testStructuralChange() throws IOException {
 		Poly poly =poly();
-		PathVisitor serialTransform = PathVisitor.builder().filter("**.namedChildren", Filters.visitObject(Map.class, (object, model, visitor) -> 
+		PathVisitor serialTransform = PathVisitor.builder().filter("$..namedChildren", Filters.visitObject(Map.class, (object, model, visitor) -> 
 			visitor.visit(
 			((Map<?,?>)object).entrySet().stream().map(e->{
 				Map kids = (Map) Models.get(Map.class).convert(e.getValue());
@@ -127,7 +127,7 @@ public class PolyTest {
 			}).collect(Collectors.toList()))
 		)).build();
 		String json = Json.toString(poly,"  ", serialTransform);
-		PathParser deserialTransform = PathParser.builder().filter("**.namedChildren", 
+		PathParser deserialTransform = PathParser.builder().filter("$..namedChildren", 
 				Filters.parseModel((model, parser) -> {
 					var list = ((List)parser.parse(Models.listModel));
 					if(list == null) {

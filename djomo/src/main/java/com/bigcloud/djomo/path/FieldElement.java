@@ -15,6 +15,13 @@
  *******************************************************************************/
 package com.bigcloud.djomo.path;
 
+/**
+ * A live path node for an object member (field), named once the member is
+ * encountered.
+ *
+ * @author Alex Vigdor
+ *
+ */
 public class FieldElement implements PathElement {
 	final PathElement parent;
 	String name;
@@ -35,17 +42,6 @@ public class FieldElement implements PathElement {
 
 	public void setName(String name) {
 		this.name = name;
-	}
-
-	@Override
-	public boolean matches(PathElement path) {
-		if (path instanceof FieldElement) {
-			FieldElement fpath = (FieldElement) path;
-			if (name.equals(fpath.name)) {
-				return parent.matches(path.getParent());
-			}
-		}
-		return false;
 	}
 
 	@Override

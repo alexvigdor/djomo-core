@@ -66,7 +66,7 @@ public class SampleApp {
 	@Path("echo")
 	@Consumes("application/json")
 	@Produces("application/json")
-	public Thing echo(@Parse(value=ProduceUpper.class,path="name") Thing body) {
+	public Thing echo(@Parse(value=ProduceUpper.class,path="$.name") Thing body) {
 		return body;
 	}
 
@@ -110,7 +110,7 @@ public class SampleApp {
 	@Path("foobar")
 	@Consumes("application/json")
 	@Produces("application/json")
-	@Visit(value=BlackHoleVisitor.class, path="**.foo.bar")
+	@Visit(value=BlackHoleVisitor.class, path="$..foo.bar")
 	public Map foobar(Map body) {
 		return body;
 	}
@@ -164,7 +164,7 @@ public class SampleApp {
 	@Path("label")
 	@Consumes("application/json")
 	@Produces("application/json")
-	@Visit(value=Labeller.class,path="elements[*]")
+	@Visit(value=Labeller.class,path="$.elements[*]")
 	public Thing label(Thing body) {
 		return body;
 	}
@@ -188,7 +188,7 @@ public class SampleApp {
 		return body;
 	}
 	
-	@Visit(value=ToUpper.class, path={"elements[0]", "elements[2]", "elements[4]"})
+	@Visit(value=ToUpper.class, path={"$.elements[0]", "$.elements[2]", "$.elements[4]"})
 	private class UpperTransform {
 	}
 

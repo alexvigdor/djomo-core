@@ -130,7 +130,7 @@ public class FilterParityTest {
 	@Resolve(ThingResolver.class)
 	@Parse(value = RenameParser.class, arg = { "id", "iD" }, type=Thing.class)
 	@Visit(value = RenameVisitor.class, arg = { "iD", "id" }, type=Thing.class)
-	@Parse(value = RenameParser.class, arg = { "subcontents", "contents" }, path = "**.contents[*].subcontents", type=Thing.class)
+	@Parse(value = RenameParser.class, arg = { "subcontents", "contents" }, path = "$..contents[*].subcontents", type=Thing.class)
 	@Visit(value = ColorContentsVisitor.class)
 	@Visit(ColorLocaleVisitor.class)
 	@Parse(ColorLocaleParser.class)

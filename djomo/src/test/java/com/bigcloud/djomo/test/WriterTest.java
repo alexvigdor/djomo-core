@@ -62,7 +62,7 @@ public class WriterTest {
 		String json = Json.toString(m,
 				Filters.visitInt((i, visitor) -> visitor.visitInt(i*i)),
 				Filters.visitBoolean((b, visitor) -> visitor.visitString(Boolean.valueOf(b).toString().toUpperCase())),
-				PathVisitor.builder().filter("name", Filters.visitString((s, visitor) -> visitor.visit(map("value", s,"lang", "en"))))
+				PathVisitor.builder().filter("$.name", Filters.visitString((s, visitor) -> visitor.visit(map("value", s,"lang", "en"))))
 				.build());
 		assertEquals(json, "{\"name\":{\"value\":\"foo\",\"lang\":\"en\"},\"enabled\":\"TRUE\",\"count\":25}");
 	}

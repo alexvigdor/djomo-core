@@ -16,6 +16,7 @@
 package com.bigcloud.djomo.test;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -42,9 +43,12 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.api.Visitor;
+import com.bigcloud.djomo.api.parsers.TemporalParser;
+import com.bigcloud.djomo.api.parsers.UuidParser;
 import com.bigcloud.djomo.api.visitors.ListVisitor;
-import com.bigcloud.djomo.api.visitors.ModelVisitor;
 import com.bigcloud.djomo.api.visitors.ObjectVisitor;
+import com.bigcloud.djomo.api.visitors.TemporalVisitor;
+import com.bigcloud.djomo.api.visitors.UuidVisitor;
 import com.bigcloud.djomo.base.BaseParserFilter;
 import com.bigcloud.djomo.error.AnnotationException;
 import com.bigcloud.djomo.filter.FilterField;
@@ -108,9 +112,9 @@ public class FilterTest {
 
 	@Visit(value = IncludeVisitor.class, type = Gauge.class, arg = { "name", "value" })
 	@Visit(value = ExcludeVisitor.class, type = Gear.class, arg = "value")
-	@Visit(value = RenameVisitor.class, type=Named.class, arg = { "name", "n" }, path = { "gauge.**", "gear.**" })
+	@Visit(value = RenameVisitor.class, type=Named.class, arg = { "name", "n" }, path = { "$.gauge", "$.gauge..*", "$.gear", "$.gear..*" })
 	@Visit(OmitNullFieldVisitor.class)
-	@Parse(value = RenameParser.class, type=Named.class, arg = { "n", "name" }, path = { "gauge.*", "gear.*" })
+	@Parse(value = RenameParser.class, type=Named.class, arg = { "n", "name" }, path = { "$.gauge.*", "$.gear.*" })
 	@Parse(value = ExcludeParser.class, type = Gauge.class, arg = "value")
 	public class GadgetFilters {}
 
@@ -364,7 +368,7 @@ public class FilterTest {
 		List<UUID> children;
 	}
 
-	public static class GuidExpander implements ModelVisitor<UUID> {
+	public static class GuidExpander implements UuidVisitor {
 		final GuidDao dao;
 
 		public GuidExpander(GuidDao dao) {
@@ -372,7 +376,7 @@ public class FilterTest {
 		}
 
 		@Override
-		public void visitModel(UUID uuid, Model<UUID> model, Visitor visitor) {
+		public void visitUUID(UUID uuid, Visitor visitor) {
 			visitor.visit(dao.getData(uuid));
 		}
 
@@ -392,14 +396,64 @@ public class FilterTest {
 		dao.setData(docId, doc);
 		Json json = Json.builder().visit(
 				PathVisitor.builder()
-						.filter("**", new GuidExpander(dao))
-						.filter("**", new OmitNullFieldVisitor())
-						.filter("**.parent", new ExcludeVisitor(GuidDoc.class, "children"))
-						.filter("**.children[*]", new ExcludeVisitor(GuidDoc.class, "parent"))
+						.filter("$..*", new GuidExpander(dao))
+						.filter("$..*", new OmitNullFieldVisitor())
+						.filter("$..parent", new ExcludeVisitor(GuidDoc.class, "children"))
+						.filter("$..children[*]", new ExcludeVisitor(GuidDoc.class, "parent"))
 						.build())
 				.build();
 		String str = json.toString(doc);
 		Assert.assertEquals(str, "{\"children\":[{\"title\":\"Child 1\"},{\"title\":\"Child 2\"},{\"title\":\"Child 3\"},{\"title\":\"Child 4\"},{\"title\":\"Child 5\"}],\"parent\":{\"title\":\"Parent\"},\"title\":\"Document\"}");
+	}
+
+	@Value
+	@Builder
+	public static class LanesDoc {
+		UUID id;
+		Instant when;
+	}
+
+	@Test
+	public void testDedicatedLanes() throws IOException {
+		// UUID and temporal values flow through dedicated visitor and parser
+		// lanes rather than the model-based hooks; the dedicated filter
+		// interfaces intercept them without matching on model type or path
+		UUID id = UUID.randomUUID();
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LanesDoc doc = LanesDoc.builder().id(id).when(when).build();
+		List<UUID> seenUuids = new ArrayList<>();
+		List<Instant> seenTimes = new ArrayList<>();
+		UuidVisitor uuidVisitor = (value, visitor) -> {
+			seenUuids.add(value);
+			visitor.visitUUID(value);
+		};
+		TemporalVisitor<Instant> temporalVisitor = (value, visitor) -> {
+			seenTimes.add(value);
+			visitor.visitTemporal(value);
+		};
+		String expected = json.toString(doc);
+		String str = json.toString(doc, uuidVisitor, temporalVisitor);
+		Assert.assertEquals(seenUuids, List.of(id));
+		Assert.assertEquals(seenTimes, List.of(when));
+		Assert.assertEquals(str, expected);
+		// the parser lanes are intercepted the same way; the filter parses
+		// each value once and returns it, consuming the stream position
+		List<UUID> seenParseUuids = new ArrayList<>();
+		List<Instant> seenParseTimes = new ArrayList<>();
+		UuidParser uuidParser = parser -> {
+			UUID value = parser.parseUUID();
+			seenParseUuids.add(value);
+			return value;
+		};
+		TemporalParser<Instant> temporalParser = (type, parser) -> {
+			Instant value = parser.parseTemporal(type);
+			seenParseTimes.add(value);
+			return value;
+		};
+		LanesDoc roundTrip = json.fromString(str, LanesDoc.class, uuidParser, temporalParser);
+		Assert.assertEquals(seenParseUuids, List.of(id));
+		Assert.assertEquals(seenParseTimes, List.of(when));
+		Assert.assertEquals(roundTrip, doc);
 	}
 
 	@Test

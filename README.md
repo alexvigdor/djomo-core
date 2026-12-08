@@ -727,7 +727,7 @@ public record Thing1(String name, String role) {}
 
 public record Thing2(String name, String role) {}
 
-@Visit(value = ExcludeVisitor.class, path = "staff.**", type = Thing2.class, arg = "role")
+@Visit(value = ExcludeVisitor.class, path = "$.staff..*", type = Thing2.class, arg = "role")
 @Visit(value = InjectType.class, type = Thing1.class)
 @Visit(value = InjectType.class, type = Thing2.class)
 public interface FilterThings {}
@@ -757,6 +757,12 @@ System.out.println(str);
 	// {"head":{"type":"Thing1","name":"Joe","role":"planning"},"officer":{"type":"Thing2","name":"Jim","role":"executing"},"staff":[{"type":"Thing1","name":"Bob","role":"walking"},{"type":"Thing2","name":"Bill"},{"type":"Thing1","name":"Jane","role":"thinking"},{"type":"Thing2","name":"Joan"}]}
 
 ```
+
+The `path` elements of the `@Visit` and `@Parse` annotations take JSONPath queries as defined by [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535.html), limited to the subset of the standard that djomo supports.  Every query must begin with the root identifier `$`, followed by zero or more child or descendant segments.  Child segments drill down exactly one level, selecting a member name (`.name` or `['name']`), a wildcard (`[*]`, or its `.*` shorthand), a non-negative index (`[0]`), a slice (`[1:3]`, in which any of the start, end, and step parts may be omitted), or a union of these separated by commas (`[a, *]`).  Descendant segments drill down one or more levels: `..name`, `..*` (shorthand for `..[*]`), or `..[selector]`.  Quoted member names may use either single or double quotes with the standard's JSON-like escape sequences, and whitespace is tolerated around segments and inside bracketed selections.
+
+Everything else in the standard is rejected with a `PathException` when the annotation is processed, so misconfigurations fail fast rather than silently matching nothing: filter selectors (`[?…]`), function expressions, negative indices and slice parameters, and djomo's legacy `**` descendant shorthand are all outside the supported subset.
+
+Two behaviors differ from the legacy djomo path syntax.  First, the standard's descendant segment never selects its input node itself, it only drills down at least one level; to match a node *and* everything below it (the old `x.**` behavior), supply both patterns, e.g. `path = { "$.x", "$.x..*" }`.  Second, the root node itself is selected only by a bare `$` query, so a filter that rewrites the root object (such as `OmitNullFieldVisitor`) should be scoped with `path = "$"` if it should not also apply to nested objects.
 
 ### djomo JAX-RS Provider
 

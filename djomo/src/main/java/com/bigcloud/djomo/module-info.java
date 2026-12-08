@@ -41,6 +41,7 @@ module com.bigcloud.djomo {
 	exports com.bigcloud.djomo.object;
 	exports com.bigcloud.djomo.simple;
 	exports com.bigcloud.djomo.internal to com.bigcloud.djomo.test;
+	exports com.bigcloud.djomo.path to com.bigcloud.djomo.test;
 
 	uses com.bigcloud.djomo.api.ModelFactory;
 }

@@ -15,16 +15,17 @@
  *******************************************************************************/
 package com.bigcloud.djomo.path;
 
+/**
+ * The live path node for the document root, the tail of the parent chain.
+ *
+ * @author Alex Vigdor
+ *
+ */
 public class RootElement implements PathElement {
 
 	@Override
 	public PathElement getParent() {
 		return null;
-	}
-
-	@Override
-	public boolean matches(PathElement path) {
-		return path instanceof RootElement;
 	}
 
 	@Override

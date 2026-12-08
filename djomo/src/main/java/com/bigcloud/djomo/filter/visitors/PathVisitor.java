@@ -27,24 +27,32 @@ import com.bigcloud.djomo.base.BaseVisitorFilter;
 import com.bigcloud.djomo.path.FieldElement;
 import com.bigcloud.djomo.path.ListElement;
 import com.bigcloud.djomo.path.PathElement;
+import com.bigcloud.djomo.path.PathQuery;
 import com.bigcloud.djomo.path.RootElement;
 
 /**
  * Use PathVisitor.builder() to construct a PathVisitor with any number of other
  * FilterVisitors attached to path patterns.
  * 
+ * <p>
+ * Path patterns are JSONPath queries (RFC 9535) in the subset supported by
+ * djomo, e.g. {@code $.a..b[0]} . Patterns are parsed when the builder is
+ * used, and fail fast with a {@code PathException} if they use unsupported
+ * syntax such as filters, function expressions, or negative indices.
+ * </p>
+ * 
  * @author Alex Vigdor
  *
  */
 public class PathVisitor extends BaseVisitorFilter {
-	protected final PathElement[] patterns;
+	protected final PathQuery[] patterns;
 	protected VisitorFilterFactory[] filters;
 	protected Visitor target;
 	protected PathElement path = new RootElement();
 
 	protected PathVisitor(PathFilter... pathFilters) {
 		super();
-		PathElement[] ps = new PathElement[pathFilters.length];
+		PathQuery[] ps = new PathQuery[pathFilters.length];
 		VisitorFilterFactory[] fs = new VisitorFilterFactory[pathFilters.length];
 		for (int i = 0; i < pathFilters.length; i++) {
 			PathFilter pf = pathFilters[pathFilters.length - i - 1];
@@ -120,11 +128,11 @@ public class PathVisitor extends BaseVisitorFilter {
 	}
 
 	protected static class PathFilter {
-		final PathElement pattern;
+		final PathQuery pattern;
 		final VisitorFilterFactory filter;
 
 		protected PathFilter(String path, VisitorFilterFactory filter) {
-			this.pattern = PathElement.parse(path);
+			this.pattern = PathQuery.parse(path);
 			this.filter = filter;
 		}
 	}
