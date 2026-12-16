@@ -42,10 +42,10 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	private static final int[] SCALE = { 0, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000, 100, 10, 1 };
 
 	/**
-	 * Limit on how many consecutive non-token characters (whitespace or
-	 * ',') {@link #seek()} will skip before giving up and throwing a
+	 * Limit on how many consecutive non-token characters (whitespace or ',')
+	 * {@link #seekChar(char[], char)} will skip before giving up and throwing a
 	 * {@link ModelException}. A stream consisting only of non-token characters (for
-	 * example, a maliciously endless input) would otherwise pin {@code seek()}
+	 * example, a maliciously endless input) would otherwise pin {@code seekChar()}
 	 * forever.
 	 */
 	private static final int SEEK_LIMIT = 10_000;
@@ -79,7 +79,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	private boolean refill() {
 		int len = 0;
 		try {
-			len = source.read(input, 0 , CharBufferPool.IO_BUFFER_SIZE);
+			len = source.read(input, 0, CharBufferPool.IO_BUFFER_SIZE);
 		} catch (IOException e) {
 			throw new ModelException("Error reading input", e);
 		}
@@ -97,81 +97,93 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		}
 	}
 
-	private char seek() {
-		int rp = readPosition;
-		int wp = inputLength;
-		if (rp < wp) {
-			char c = input[rp];
-			if (c > ' ') {
-				return c;
-			}
-			return seek(rp + 1, wp);
-		}
-		return refillSeek();
-	}
-
-	private char seekAdvance() {
-		int rp = readPosition;
-		int wp = inputLength;
-		if (rp < wp) {
-			char c = input[rp];
-			if (c > ' ') {
-				readPosition = rp + 1;
-				return c;
-			}
-			return seekAdvance(rp + 1, wp);
-		}
-		return refillSeekAdvance();
-	}
-
-	private char seek(int rp, int wp) {
-		var buf = input;
-		for (; rp < wp; rp++) {
-			char c = buf[rp];
-			if (c > ' ') {
+	/**
+	 * seek for the next expected significant character; if there is a match, return
+	 * the next buffer index without writing back to readPosition; the caller is
+	 * expected to update readPosition as needed. If there is not a match, return
+	 * the negative value of the next significant character; write the position of
+	 * that character back to readPosition
+	 * 
+	 * @param input the input buffer
+	 * @param rp the read position to begin from
+	 * @param seek the happy path expected character
+	 * @return the read position immediately following the seek character if found,
+	 * otherwise the negative value of the significant character that was found
+	 */
+	private int seekChar(char[] input, int rp, char seek) {
+		if (rp < inputLength) {
+			char inputChar = input[rp];
+			if (inputChar > ' ') {
+				if (inputChar == seek) {
+					return rp + 1;
+				}
 				readPosition = rp;
-				return c;
+				return -inputChar;
+			}
+			++rp;
+		}
+		return seekCharLoop(input, rp, seek);
+	}
+	/**
+	 * seek for the next significant character; if there is a match, return
+	 * the next buffer index without writing back to readPosition; the caller is
+	 * expected to update readPosition as needed. If there is not a match, return
+	 * the negative value of the next significant character; write the position of
+	 * that character back to readPosition
+	 * 
+	 * @param input the input buffer
+	 * @param seek the happy path expected character
+	 * @return the read position immediately following the seek character if found,
+	 * otherwise the negative value of the significant character that was found
+	 */
+	private int seekChar(char[] input, char seek) {
+		int rp = readPosition;
+		if (rp < inputLength) {
+			char inputChar = input[rp++];
+			if (inputChar > ' ') {
+				if (inputChar == seek) {
+					return rp;
+				}
+				return -inputChar;
 			}
 		}
-		return refillSeek();
+		return seekCharLoop(input, rp, seek);
 	}
 
-	private char seekAdvance(int rp, int wp) {
-		var buf = input;
+	private int seekCharLoop(char[] input, int rp, char seek) {
+		final int wp = inputLength;
 		for (; rp < wp; rp++) {
-			char c = buf[rp];
-			if (c > ' ') {
-				readPosition = rp + 1;
-				return c;
+			char inputChar = input[rp];
+			if (inputChar > ' ') {
+				if (inputChar == seek) {
+					return rp + 1;
+				}
+				readPosition = rp;
+				return -inputChar;
 			}
 		}
-		return refillSeekAdvance();
+		return refillSeekChar(input, seek);
 	}
 
-	private char refillSeekAdvance() {
-		char c = refillSeek();
-		++readPosition;
-		return c;
-	}
-
-	private char refillSeek() {
+	private int refillSeekChar(char[] input, char seek) {
 		refillStrict();
-		var buf = input;
 		int rp = 0;
 		int limit = SEEK_LIMIT;
 		while (true) {
 			int wp = inputLength;
-			int start = rp;
 			for (; rp < wp; rp++) {
-				char c = buf[rp];
-				if (c > ' ') {
+				char inputChar = input[rp];
+				if (inputChar > ' ') {
+					if (inputChar == seek) {
+						return rp + 1;
+					}
 					readPosition = rp;
-					return c;
+					return -inputChar;
 				}
 			}
 			// no token in this buffer; account for the characters skipped
-			if ((limit -= wp - start) < 0) {
-				throw new ModelException("No token found after " + SEEK_LIMIT + " characters, the input is suspicious");
+			if ((limit -= wp) < 0) {
+				throw new ModelException("No token found after " + SEEK_LIMIT + " characters");
 			}
 			refillStrict();
 			rp = 0;
@@ -195,20 +207,23 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public Object parse() {
-		switch (seek()) {
-		case '{':
+		var buf = input;
+		int rp = seekChar(buf, 'n');
+		switch (rp) {
+		case -'{':
 			return parser.parseObject(models.mapModel);
-		case '[':
+		case -'[':
 			return parser.parseList(models.listModel);
-		case '"':
+		case -'"':
 			return parser.parseString().toString();
-		case 't':
-		case 'f':
+		case -'t':
+		case -'f':
 			return parser.parseBoolean();
-		case 'n':
-			parser.parseNull();
-			return null;
 		default:
+			if (rp >= 0) {
+				expect(buf, rp, 'u', 'l', 'l', -1);
+				return null;
+			}
 			return models.numberModel.parse(parser);
 		}
 	}
@@ -216,41 +231,57 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	@Override
 	public Object parseObject(ObjectModel model) {
 		final var parser = this.parser;
-		char c = seekAdvance();
-		if (c != '{') {
-			if (c == 'n') {
-				--readPosition;
-				parser.parseNull();
-				return null;
-			}
-			throwUnexpected(c);
+		final var input = this.input;
+		int rp = seekChar(input, '{');
+		if (rp < 0) {
+			return expectNull(rp);
 		}
 		final Object maker = objectMaker(model);
-		c = seek();
-		if (c == '}') {
-			readPosition++;
+		rp = seekChar(input, rp, '"');
+		if (rp == -'}') {
+			++readPosition;
 			return model.make(maker);
 		}
+		if (rp < 0) {
+			throwUnexpected((char) -rp);
+		}
+		final CharArraySequence cas = this.charArraySequence;
+		CharArraySequence fieldName = parseQuotedString(cas, input, rp);
 		while (true) {
-			CharSequence fieldName = parseString();
 			var field = parser.parseObjectField(model, fieldName);
-			c = seekAdvance();
-			if (c != ':') {
-				throwUnexpected(c);
+			rp = seekChar(input, ':');
+			if (rp < 0) {
+				throwUnexpected((char) -rp);
 			}
+			readPosition = rp;
 			if (field != null) {
 				field.parse(maker, parser);
 			} else {
 				parser.parse();
 			}
-			c = seekAdvance();
-			if (c == '}') {
+			rp = seekChar(input, ',');
+			if (rp == -'}') {
+				++readPosition;
 				return model.make(maker);
 			}
-			if (c != ',') {
-				throwUnexpected(c);
+			if (rp < 0) {
+				throwUnexpected((char) -rp);
 			}
+			rp = seekChar(input, rp, '"');
+			if (rp < 0) {
+				throwUnexpected((char) -rp);
+			}
+			fieldName = parseQuotedString(cas, input, rp);
 		}
+	}
+
+	private <T> T expectNull(int negativeChar) {
+		char c = (char) -negativeChar;
+		if (c != 'n') {
+			throwUnexpected(c);
+		}
+		expect(input, readPosition + 1, 'u', 'l', 'l', -1);
+		return null;
 	}
 
 	private ModelException throwUnexpected(char c) {
@@ -267,58 +298,56 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	@Override
 	public Object parseList(ListModel definition) {
 		final var parser = this.parser;
-		char c = seekAdvance();
-		if (c != '[') {
-			if (c == 'n') {
-				--readPosition;
-				parser.parseNull();
-				return null;
-			}
-			throwUnexpected(c);
+		var input = this.input;
+		int rp = seekChar(input, '[');
+		if (rp < 0) {
+			return expectNull(rp);
 		}
 		final Object maker = listMaker(definition);
-		c = seek();
-		if (c == ']') {
-			readPosition++;
+		rp = seekChar(input, rp, ']');
+		if (rp >= 0) {
+			readPosition = rp;
 			return definition.make(maker);
 		}
 		while (true) {
 			definition.parseItem(maker, parser);
-			c = seekAdvance();
-			if (c == ']') {
-				return definition.make(maker);
+			rp = seekChar(input, ',');
+			if (rp < 0) {
+				break;
 			}
-			if (c != ',') {
-				throwUnexpected(c);
-			}
+			readPosition = rp;
 		}
+		if (rp != -']') {
+			throwUnexpected((char) -rp);
+		}
+		++readPosition;
+		return definition.make(maker);
 	}
 
 	@Override
 	public boolean parseNull() {
-		char c = seek();
-		if (c == 'n' ) {
-				if('u' == advancePeek() && 'l' == advancePeek() && 'l' == advancePeek()) {
-					advancePeek();
-					return true;
-				}
-				throw new ModelException("Expected null but found " + describe());
+		var input = this.input;
+		int rp = seekChar(input, 'n');
+		if (rp > 0) {
+			expect(input, rp, 'u', 'l', 'l', -1);
+			return true;
 		}
 		return false;
 	}
 
 	@Override
 	public int parseInt() {
-		char c = seek();
-		int rp = readPosition;
-		if (inputLength - rp < 12) {
-			return parseIntSlow(c);
-		}
 		final var buf = input;
-		boolean negative = c == '-';
-		if (negative) {
-			c = buf[++rp];
+		final int orp = seekChar(buf, '-');
+		final boolean negative = orp >= 0;
+		int rp = negative ? orp : readPosition;
+		if (inputLength - rp < 12) {
+			if (negative) {
+				readPosition = rp;
+			}
+			return parseIntSlow(negative);
 		}
+		char c = negative ? buf[rp] : (char) -orp;
 		int val = 0;
 		for (int i = 0; i < 9; i++) {
 			char d = (char) (c - '0');
@@ -346,11 +375,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		return intBoundary(val, d, negative);
 	}
 
-	private int parseIntSlow(char c) {
-		boolean negative = c == '-';
-		if (negative) {
-			c = advancePeek();
-		}
+	private int parseIntSlow(boolean negative) {
+		char c = peek();
 		int val = 0;
 		for (int i = 0; i < 9; i++) {
 			char d = (char) (c - '0');
@@ -404,17 +430,17 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public long parseLong() {
-		char c = seek();
-		int rp = readPosition;
-		if (inputLength - rp < 21) {
-			// slow path for long numbers that may be split across buffers
-			return parseLongSlow(c);
-		}
 		final var buf = input;
-		boolean negative = c == '-';
-		if (negative) {
-			c = buf[++rp];
+		final int orp = seekChar(buf, '-');
+		final boolean negative = orp >= 0;
+		int rp = negative ? orp : readPosition;
+		if (inputLength - rp < 21) {
+			if (negative) {
+				readPosition = rp;
+			}
+			return parseLongSlow(negative);
 		}
+		char c = negative ? buf[rp] : (char) -orp;
 		long val = 0;
 		for (int i = 0; i < 18; i++) {
 			char d = (char) (c - '0');
@@ -439,11 +465,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		return longBoundary(val, d, negative);
 	}
 
-	private long parseLongSlow(char c) {
-		boolean negative = c == '-';
-		if (negative) {
-			c = advancePeek();
-		}
+	private long parseLongSlow(boolean negative) {
+		char c = peek();
 		long val = 0;
 		for (int i = 0; i < 18; i++) {
 			char d = (char) (c - '0');
@@ -494,7 +517,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	@Override
 	public float parseFloat() {
 		var cas = parseString();
-		if(cas == null) {
+		if (cas == null) {
 			return Float.NaN;
 		}
 		return (float) FloatingParser.parseNumber(cas.buffer, cas.start, cas.len);
@@ -503,7 +526,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	@Override
 	public double parseDouble() {
 		var cas = parseString();
-		if(cas == null) {
+		if (cas == null) {
 			return Double.NaN;
 		}
 		return FloatingParser.parseNumber(cas.buffer, cas.start, cas.len);
@@ -511,24 +534,45 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public boolean parseBoolean() {
-		char c = seekAdvance();
-		if ('t' == c && 'r' == peekAdvance() && 'u' == peekAdvance() && 'e' == peekAdvance()) {
+		var input = this.input;
+		int rp = seekChar(input, 't');
+		if (rp > 0) {
+			expect(input, rp, 'r', 'u', 'e', -1);
 			return true;
 		}
-		if ('f' == c && 'a' == peekAdvance() && 'l' == peekAdvance() && 's' == peekAdvance() && 'e' == peekAdvance()) {
+		if (rp == -'f') {
+			expect(input, readPosition + 1, 'a', 'l', 's', 'e');
 			return false;
 		}
-		throw throwUnexpected(c);
+		throw throwUnexpected((char) -rp);
+	}
+
+	private void expect(char[] buf, int rp, int c1, int c2, int c3, int c4) {
+		int room = inputLength - rp;
+		if (room > 3) {
+			if (buf[rp++] != c1 || buf[rp++] != c2 || buf[rp++] != c3 || (c4 != -1 && c4 != buf[rp++])) {
+				throwUnexpected(buf[rp - 1]);
+			}
+			readPosition = rp;
+		} else {
+			readPosition = rp;
+			expectSlow(c1, c2, c3, c4);
+		}
+	}
+
+	private void expectSlow(int c1, int c2, int c3, int c4) {
+		if (peekAdvance() != c1 || peekAdvance() != c2 || peekAdvance() != c3 || (c4 != -1 && c4 != peekAdvance())) {
+			throwUnexpected(input[readPosition - 1]);
+		}
 	}
 
 	@Override
 	public UUID parseUUID() {
-		char c = seekAdvance();
-		if (c != '"') {
-			throwUnexpected(c);
-		}
-		int rp = readPosition;
 		var buf = input;
+		int rp = seekChar(buf, '\"');
+		if (rp < 0) {
+			return expectNull(rp);
+		}
 		long msb = 0;
 		long lsb = 0;
 		int upos = 0;
@@ -622,40 +666,42 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public CharArraySequence parseString() {
-		final char c = seek();
-		if (c == '"') {
-			int rp = readPosition + 1;
-			int wp = inputLength;
-			char[] buf = input;
-			int strPos = rp;
-			for (; strPos < wp; strPos++) {
-				char nc = buf[strPos];
-				if (nc == '"') {
-					CharArraySequence cas = this.charArraySequence;
-					cas.start = rp;
-					cas.len = strPos - rp;
-					readPosition = ++strPos;
-					return cas;
-				}
-				if (nc == '\\') {
-					// pessimistic fallback
-					break;
-				}
-			}
-			return parseCharSequence(rp, strPos);
+		final var input = this.input;
+		final int rp = seekChar(input, '"');
+		if (rp >= 0) {
+			return parseQuotedString(charArraySequence, input, rp);
 		}
+		char c = (char) -rp;
 		if (c == 'n') {
-			parseNull();
+			expect(input, readPosition + 1, 'u', 'l', 'l', -1);
 			return null;
 		}
 		if (c == '-' || ((char) (c - '0')) < 10 || c == 'I' || c == 'N') {
-			return parseNumericString();
+			return parseNumericString(input);
 		}
-		throw new ModelException("Expected starting quote " + describe());
+		throw throwUnexpected(c);
 	}
 
-	private CharArraySequence parseNumericString() {
-		final var buf = input;
+	private CharArraySequence parseQuotedString(CharArraySequence cas, char[] buf, int start) {
+		final int end = inputLength;
+		int strPos = start;
+		for (; strPos < end; strPos++) {
+			char nc = buf[strPos];
+			if (nc == '"') {
+				cas.start = start;
+				cas.len = strPos - start;
+				readPosition = ++strPos;
+				return cas;
+			}
+			if (nc == '\\') {
+				// pessimistic fallback
+				break;
+			}
+		}
+		return parseCharSequence(buf, start, strPos);
+	}
+
+	private CharArraySequence parseNumericString(char[] buf) {
 		int rp = readPosition;
 		int wp = inputLength;
 		// CPD-OFF
@@ -709,7 +755,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			}
 			if (rp > 0) {
 				int newLen = rp + readChars;
-				if(newLen > overflowBuf.length) {
+				if (newLen > overflowBuf.length) {
 					throwNumberOutOfRange();
 				}
 				readPosition = rp;
@@ -723,10 +769,9 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		return seq;
 	}
 
-	private CharArraySequence parseCharSequence(int inStart, int inBreak) {
+	private CharArraySequence parseCharSequence(char[] input, int inStart, int inBreak) {
 		var output = overflow;
 		int outputLength = overflow.length;
-		var input = this.input;
 		int inputLength = this.inputLength;
 		int writePos = inBreak - inStart;
 		if (writePos > 0) {
@@ -917,12 +962,18 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public <T extends TemporalAccessor> T parseTemporal(TemporalType<T> type) {
-		char next = seek();
-		if (next != '"') {
-			throw new ModelException("Expected starting quote " + describe());
+		var buf = input;
+		int rp = seekChar(buf, '\"');
+		if (rp < 0) {
+			return expectNull(rp);
 		}
 		var builder = TemporalType.builder();
-		char c = advancePeek();
+		if (rp == inputLength) {
+			refillStrict();
+			rp = 0;
+		}
+		readPosition = rp;
+		char c = input[rp];
 		if (((char) (c - '0')) < 10) {
 			parseStandardDate(builder);
 		} else if (c == '+') {
