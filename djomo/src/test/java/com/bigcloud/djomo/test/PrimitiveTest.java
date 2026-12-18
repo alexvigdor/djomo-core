@@ -16,9 +16,11 @@
 package com.bigcloud.djomo.test;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
@@ -57,6 +59,27 @@ public class PrimitiveTest {
 	}
 
 	@Test
+	public void testPrimitiveBoundaries() throws IOException {
+		Primitives ps = Primitives.builder()
+				.by(Byte.MAX_VALUE)
+				.sh(Short.MIN_VALUE)
+				.in(Integer.MAX_VALUE)
+				.lo(Long.MAX_VALUE)
+				.fl(3e-38f)
+				.du(1e308)
+				.bo(Boolean.TRUE)
+				.ch('C')
+				.build();
+		String json = Json.toString(ps);
+		for(int i = 0; i < 24; i++) {
+			try(DripReader reader = new DripReader(new StringReader(json), i)){
+				Primitives rt = Json.read(reader, Primitives.class);
+				Assert.assertEquals(rt, ps);
+			}
+		}
+	}
+
+	@Test
 	public void testPrimitiveWrappers() throws IOException {
 		PrimitiveWrappers ps = PrimitiveWrappers.builder()
 				.by(Byte.MAX_VALUE)
@@ -67,10 +90,33 @@ public class PrimitiveTest {
 				.du(1e+308)
 				.bo(Boolean.TRUE)
 				.ch('C')
+				.uuid(UUID.randomUUID())
 				.build();
 		String json = Json.toString(ps);
 		PrimitiveWrappers rt = Json.fromString(json, PrimitiveWrappers.class);
 		Assert.assertEquals(rt, ps);
+	}
+
+	@Test
+	public void testPrimitiveWrapperBoundaries() throws IOException {
+		PrimitiveWrappers ps = PrimitiveWrappers.builder()
+				.by(Byte.MAX_VALUE)
+				.sh(Short.MAX_VALUE)
+				.in(Integer.MAX_VALUE)
+				.lo(Long.MAX_VALUE)
+				.fl(3e38f)
+				.du(1e+308)
+				.bo(Boolean.TRUE)
+				.ch('C')
+				.uuid(UUID.randomUUID())
+				.build();
+		String json = Json.toString(ps);
+		for(int i = 0; i < 24; i++) {
+			try(DripReader reader = new DripReader(new StringReader(json), i)){
+				PrimitiveWrappers rt = Json.read(reader, PrimitiveWrappers.class);
+				Assert.assertEquals(rt, ps);
+			}
+		}
 	}
 
 	@Test
@@ -207,5 +253,6 @@ public class PrimitiveTest {
 		Double du;
 		Boolean bo;
 		Character ch;
+		UUID uuid;
 	}
 }

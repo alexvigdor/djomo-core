@@ -16,6 +16,7 @@
 package com.bigcloud.djomo.test;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.error.ModelException;
 import com.bigcloud.djomo.simple.DateFormatModelFactory;
+import com.bigcloud.djomo.test.PrimitiveTest.Primitives;
 
 import lombok.Builder;
 import lombok.Value;
@@ -74,6 +76,12 @@ public class TimeTest {
 		String json = Json.toString(bean, "  ");
 		TimeBean rt = Json.fromString(json, TimeBean.class);
 		Assert.assertEquals(rt, bean);
+		for(int i = 0; i < 24; i++) {
+			try(DripReader reader = new DripReader(new StringReader(json), i)){
+				TimeBean rt2 = Json.read(reader, TimeBean.class);
+				Assert.assertEquals(rt2, bean);
+			}
+		}
 	}
 
 	@Test(dataProvider = "temporalProvider")

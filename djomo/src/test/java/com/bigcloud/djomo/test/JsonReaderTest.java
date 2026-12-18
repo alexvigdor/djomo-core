@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import com.bigcloud.djomo.Json;
@@ -34,6 +35,7 @@ import com.bigcloud.djomo.ModelType;
 import com.bigcloud.djomo.StaticType;
 import com.bigcloud.djomo.base.BaseParserFilter;
 import com.bigcloud.djomo.test.ComplexModel.Direction;
+import com.bigcloud.djomo.test.PrimitiveTest.Primitives;
 
 import lombok.Builder;
 import lombok.Data;
@@ -93,11 +95,17 @@ public class JsonReaderTest {
 
 	@Test
 	public void testEscapedString() throws IOException {
-		String json="{\"name\":\"abcd\\\\efg\\\"ij\\u4f60k\\u{1f914}l\"}";
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij\\u4f60k\\u{f914}\\u{1f914}l\"}";
 		MutableModel model = Json.fromString(json, MutableModel.class);
-		assertEquals(model.getName(), "abcd\\efg\"ij你k樂l");
+		assertEquals(model.getName(), "abcd\\efg\"ij你k樂🤔l");
+		for (int i = 0; i < 24; i++) {
+			try (DripReader reader = new DripReader(new StringReader(json), i)) {
+				MutableModel dm = Json.read(reader, MutableModel.class);
+				assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+			}
+		}
 	}
-	
+
 	@Test
 	public void testTypedKeys() throws IOException {
 		Weirdo weirdo = Weirdo.builder().data(Map.of(1l, true, 2l, false)).build();

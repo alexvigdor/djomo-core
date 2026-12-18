@@ -50,6 +50,17 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	 */
 	private static final int SEEK_LIMIT = 10_000;
 
+	private static final byte[] HEX_VAL = new byte[128];
+	static {
+		Arrays.fill(HEX_VAL, (byte) -1);
+		for (int i = '0'; i <= '9'; i++)
+			HEX_VAL[i] = (byte) (i - '0');
+		for (int i = 'a'; i <= 'f'; i++)
+			HEX_VAL[i] = (byte) (i - 'a' + 10);
+		for (int i = 'A'; i <= 'F'; i++)
+			HEX_VAL[i] = (byte) (i - 'A' + 10);
+	}
+
 	protected final CharPair buffers;
 	final char[] input;
 	final char[] overflow;
@@ -105,10 +116,11 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	 * that character back to readPosition
 	 * 
 	 * @param input the input buffer
-	 * @param rp the read position to begin from
-	 * @param seek the happy path expected character
+	 * @param rp    the read position to begin from
+	 * @param seek  the happy path expected character
 	 * @return the read position immediately following the seek character if found,
-	 * otherwise the negative value of the significant character that was found
+	 *         otherwise the negative value of the significant character that was
+	 *         found
 	 */
 	private int seekChar(char[] input, int rp, char seek) {
 		if (rp < inputLength) {
@@ -124,17 +136,19 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		}
 		return seekCharLoop(input, rp, seek);
 	}
+
 	/**
-	 * seek for the next significant character; if there is a match, return
-	 * the next buffer index without writing back to readPosition; the caller is
-	 * expected to update readPosition as needed. If there is not a match, return
-	 * the negative value of the next significant character; write the position of
-	 * that character back to readPosition
+	 * seek for the next significant character; if there is a match, return the next
+	 * buffer index without writing back to readPosition; the caller is expected to
+	 * update readPosition as needed. If there is not a match, return the negative
+	 * value of the next significant character; write the position of that character
+	 * back to readPosition
 	 * 
 	 * @param input the input buffer
-	 * @param seek the happy path expected character
+	 * @param seek  the happy path expected character
 	 * @return the read position immediately following the seek character if found,
-	 * otherwise the negative value of the significant character that was found
+	 *         otherwise the negative value of the significant character that was
+	 *         found
 	 */
 	private int seekChar(char[] input, char seek) {
 		int rp = readPosition;
@@ -568,100 +582,77 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	@Override
 	public UUID parseUUID() {
-		var buf = input;
-		int rp = seekChar(buf, '\"');
+		final var buf = input;
+		int rp = seekChar(buf, '"');
 		if (rp < 0) {
 			return expectNull(rp);
 		}
-		long msb = 0;
-		long lsb = 0;
-		int upos = 0;
-		while (true) {
-			int wp = inputLength;
-			while (rp < wp) {
-				char ch = buf[rp++];
-				switch (upos++) {
-				case 18:
-					msb = lsb;
-					lsb = 0;
-				case 8:
-				case 13:
-				case 23:
-					if (ch != '-') {
-						readPosition = rp;
-						throw new IllegalArgumentException("Illegal UUID format " + describe());
-					}
-					break;
-				case 36:
-					readPosition = rp;
-					if (ch != '"') {
-						throw new IllegalArgumentException("Illegal UUID format " + describe());
-					}
-					return new UUID(msb, lsb);
-				default:
-					lsb = lsb << 4;
-					switch (ch) {
-					case '0':
-						break;
-					case '1':
-						lsb += 1;
-						break;
-					case '2':
-						lsb += 2;
-						break;
-					case '3':
-						lsb += 3;
-						break;
-					case '4':
-						lsb += 4;
-						break;
-					case '5':
-						lsb += 5;
-						break;
-					case '6':
-						lsb += 6;
-						break;
-					case '7':
-						lsb += 7;
-						break;
-					case '8':
-						lsb += 8;
-						break;
-					case '9':
-						lsb += 9;
-						break;
-					case 'A':
-					case 'a':
-						lsb += 10;
-						break;
-					case 'B':
-					case 'b':
-						lsb += 11;
-						break;
-					case 'C':
-					case 'c':
-						lsb += 12;
-						break;
-					case 'D':
-					case 'd':
-						lsb += 13;
-						break;
-					case 'E':
-					case 'e':
-						lsb += 14;
-						break;
-					case 'F':
-					case 'f':
-						lsb += 15;
-						break;
-					default:
-						throw new IllegalArgumentException("Illegal hex char " + ch);
-					}
-				}
-			}
-			refillStrict();
-			rp = 0;
+		int rem = inputLength - rp;
+		if (rem >= 37) {
+			readPosition = rp + 37;
+			return parseUUIDFast(buf, rp);
 		}
+		return parseUUIDBoundary(buf, rp, rem);
+	}
+
+	private UUID parseUUIDBoundary(char[] buf, int rp, int rem) {
+		final var ov = overflow;
+		System.arraycopy(buf, rp, ov, 0, rem);
+		int needed = 37 - rem;
+		while (needed > 0) {
+			refillStrict();
+			int take = Math.min(needed, inputLength);
+			System.arraycopy(input, 0, ov, 37 - needed, take);
+			readPosition = take;
+			needed -= take;
+		}
+		return parseUUIDFast(ov, 0);
+	}
+
+	private UUID parseUUIDFast(char[] buf, int rp) {
+		if (((buf[rp + 8] ^ '-')
+				| (buf[rp + 13] ^ '-')
+				| (buf[rp + 18] ^ '-')
+				| (buf[rp + 23] ^ '-')
+				| (buf[rp + 36] ^ '"')) != 0) {
+			throwInvalidUUID();
+		}
+
+		// Each parseHex8 returns a 32-bit unsigned value in the low bits,
+		// or a negative value (< 0) if any of the 8 chars was invalid.
+		long p0 = parseHex8(buf, rp, rp + 4);
+		long p1 = parseHex8(buf, rp + 9, rp + 14);
+		long p2 = parseHex8(buf, rp + 19, rp + 24);
+		long p3 = parseHex8(buf, rp + 28, rp + 32);
+
+		if ((p0 | p1 | p2 | p3) < 0) {
+			throwInvalidUUID();
+		}
+
+		long msb = (p0 << 32) | p1;
+		long lsb = (p2 << 32) | p3;
+		return new UUID(msb, lsb);
+	}
+
+	private static long parseHex8(char[] buf, int pA, int pB) {
+		char c0 = buf[pA], c1 = buf[pA + 1], c2 = buf[pA + 2], c3 = buf[pA + 3];
+		char c4 = buf[pB], c5 = buf[pB + 1], c6 = buf[pB + 2], c7 = buf[pB + 3];
+		if (((c0 | c1 | c2 | c3 | c4 | c5 | c6 | c7) & 0xFF80) != 0) {
+			return -1L;
+		}
+		int d0 = HEX_VAL[c0], d1 = HEX_VAL[c1], d2 = HEX_VAL[c2], d3 = HEX_VAL[c3];
+		int d4 = HEX_VAL[c4], d5 = HEX_VAL[c5], d6 = HEX_VAL[c6], d7 = HEX_VAL[c7];
+		// int-to-long widening sign-extends bit 31 across bits 32..63;
+		// masking with 0x8000_0000_0000_0000L keeps ONLY bit 63 (0 for valid, 1 for
+		// -1).
+		long err = ((long) (d0 | d1 | d2 | d3 | d4 | d5 | d6 | d7)) & 0x8000_0000_0000_0000L;
+		long val = ((long) d0 << 28) | ((long) d1 << 24) | ((long) d2 << 20) | ((long) d3 << 16)
+				| ((long) d4 << 12) | ((long) d5 << 8) | ((long) d6 << 4) | d7;
+		return err | val;
+	}
+
+	private void throwInvalidUUID() {
+		throw new IllegalArgumentException("Illegal UUID format " + describe());
 	}
 
 	@Override
@@ -771,25 +762,22 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	private CharArraySequence parseCharSequence(char[] input, int inStart, int inBreak) {
 		var output = overflow;
-		int outputLength = overflow.length;
 		int inputLength = this.inputLength;
 		int writePos = inBreak - inStart;
 		if (writePos > 0) {
-			if (writePos > outputLength) {
-				outputLength = expandBuffer(outputLength, writePos, false);
-				output = Arrays.copyOf(output, outputLength);
+			if (writePos > output.length) {
+				output = growOutput(output, writePos, false);
 			}
 			System.arraycopy(input, inStart, output, 0, writePos);
 		}
 		int rp = inStart = inBreak;
 		while (true) {
 			if (rp == inputLength) {
-				if (rp > inStart) {
-					int len = rp - inStart;
+				int len = rp - inStart;
+				if (len > 0) {
 					int newPos = writePos + len;
-					if (newPos > outputLength) {
-						outputLength = expandBuffer(outputLength, newPos, false);
-						output = Arrays.copyOf(output, outputLength);
+					if (newPos > output.length) {
+						output = growOutput(output, newPos, false);
 					}
 					System.arraycopy(input, inStart, output, writePos, len);
 					writePos = newPos;
@@ -800,12 +788,11 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			}
 			char r = input[rp++];
 			if (r == '"') {
-				if (rp - 1 > inStart) {
-					int len = rp - inStart - 1;
+				int len = rp - inStart - 1;
+				if (len > 0) {
 					int newPos = writePos + len;
-					if (newPos > outputLength) {
-						outputLength = expandBuffer(outputLength, newPos, true);
-						output = Arrays.copyOf(output, outputLength);
+					if (newPos > output.length) {
+						output = growOutput(output, newPos, true);
 					}
 					System.arraycopy(input, inStart, output, writePos, len);
 					writePos = newPos;
@@ -817,24 +804,19 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 				return seq;
 			}
 			if (r == '\\') {
-				if (rp > inStart) {
-					int len = rp - inStart - 1;
-					int newPos = writePos + len;
-					if (newPos > outputLength) {
-						outputLength = expandBuffer(outputLength, newPos, false);
-						output = Arrays.copyOf(output, outputLength);
-					}
+				int len = rp - inStart - 1;
+				int needed = writePos + len + 2;
+				if (needed > output.length) {
+					output = growOutput(output, needed, false);
+				}
+				if (len > 0) {
 					System.arraycopy(input, inStart, output, writePos, len);
-					writePos = newPos;
+					writePos += len;
 				}
 				if (rp == inputLength) {
 					refillStrict();
 					rp = inStart = 0;
 					inputLength = this.inputLength;
-				}
-				if (outputLength < writePos + 1) {
-					outputLength = expandBuffer(outputLength, outputLength + 1, false);
-					output = Arrays.copyOf(output, outputLength);
 				}
 				r = input[rp++];
 				int result = switch (r) {
@@ -844,94 +826,30 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 				case 'f' -> '\f';
 				case 'b' -> '\b';
 				case 'u' -> {
-					int accum = 0;
-					boolean ec6 = false;
-					int chars = 0;
-					ESCAPE: while (true) {
-						if (rp == inputLength) {
-							refillStrict();
-							rp = inStart = 0;
-							inputLength = this.inputLength;
-						}
-						r = input[rp++];
-						int p = 0;
-						switch (r) {
-						case '0':
-							break;
-						case '1':
-							p = 1;
-							break;
-						case '2':
-							p = 2;
-							break;
-						case '3':
-							p = 3;
-							break;
-						case '4':
-							p = 4;
-							break;
-						case '5':
-							p = 5;
-							break;
-						case '6':
-							p = 6;
-							break;
-						case '7':
-							p = 7;
-							break;
-						case '8':
-							p = 8;
-							break;
-						case '9':
-							p = 9;
-							break;
-						case 'A':
-						case 'a':
-							p = 10;
-							break;
-						case 'B':
-						case 'b':
-							p = 11;
-							break;
-						case 'C':
-						case 'c':
-							p = 12;
-							break;
-						case 'D':
-						case 'd':
-							p = 13;
-							break;
-						case 'E':
-						case 'e':
-							p = 14;
-							break;
-						case 'F':
-						case 'f':
-							p = 15;
-							break;
-						case '}':
-							break ESCAPE;
-						case '{':
-							if (chars == 0) {
-								ec6 = true;
-								continue;
+					if (inputLength - rp >= 4) {
+						char c0 = input[rp], c1 = input[rp + 1], c2 = input[rp + 2], c3 = input[rp + 3];
+						if (((c0 | c1 | c2 | c3) & 0xFF80) == 0) {
+							int d0 = HEX_VAL[c0], d1 = HEX_VAL[c1], d2 = HEX_VAL[c2], d3 = HEX_VAL[c3];
+							if ((d0 | d1 | d2 | d3) >= 0) {
+								rp += 4;
+								yield (d0 << 12) | (d1 << 8) | (d2 << 4) | d3;
 							}
-						default:
-							// drop invalid
-							inStart = --rp;
-							yield -1;
-						}
-						accum = accum * 16 + p;
-						if (!ec6 && ++chars == 4) {
-							break;
 						}
 					}
-					yield (char) accum;
+					int res = parseUnicodeEscapeSlow(input, rp, inputLength);
+					rp = readPosition;
+					inputLength = this.inputLength;
+					yield res;
 				}
 				default -> r;
 				};
-				if (result != -1) {
-					output[writePos++] = (char) result;
+				if (result >= 0) {
+					if (result <= 0xFFFF) {
+						output[writePos++] = (char) result;
+					} else {
+						output[writePos++] = Character.highSurrogate(result);
+						output[writePos++] = Character.lowSurrogate(result);
+					}
 				}
 				inStart = rp;
 			}
@@ -944,20 +862,53 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		}
 	}
 
-	private int expandBuffer(int curSize, int targetSize, boolean terminal) {
-		if (targetSize > 268435456) {
+	@SuppressWarnings("PMD.AvoidBranchingStatementAsLastInLoop")
+	private int parseUnicodeEscapeSlow(char[] input, int rp, int wp) {
+		int accum = 0;
+		boolean ec6 = false;
+		int chars = 0;
+		while (true) {
+			if (rp == wp) {
+				refillStrict();
+				rp = 0;
+				wp = inputLength;
+			}
+			char r = input[rp++];
+			int p = r < 128 ? HEX_VAL[r] : -1;
+			if (p >= 0) {
+				accum = (accum << 4) | p;
+				++chars;
+				if (!ec6) {
+					if (chars == 4) {
+						readPosition = rp;
+						return accum;
+					}
+				} else if (accum > 0x10FFFF) {
+					readPosition = rp - 1;
+					return -1;
+				}
+				continue;
+			}
+			if (r == '}' && ec6 && chars > 0) {
+				readPosition = rp;
+				return accum;
+			}
+			if (r == '{' && chars == 0) {
+				ec6 = true;
+				continue;
+			}
+			// drop invalid: rewind rp so the invalid character is kept as normal text
+			readPosition = rp - 1;
+			return -1;
+		}
+	}
+
+	private static char[] growOutput(char[] output, int targetSize, boolean terminal) {
+		if (targetSize > 268_435_456) {
 			throw new ModelException("Target string length " + targetSize + " is too large, the input is suspicious");
 		}
-		if (terminal) {
-			return targetSize;
-		}
-		while (curSize < targetSize) {
-			curSize *= 2;
-		}
-		if (curSize > 268435456) {
-			return targetSize;
-		}
-		return curSize;
+		int newSize = terminal ? targetSize : Math.min(268_435_456, Integer.highestOneBit(targetSize - 1) << 1);
+		return Arrays.copyOf(output, newSize);
 	}
 
 	@Override
@@ -1034,17 +985,18 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	private void parseExtendedDate(TemporalType.Builder res, int sign) {
-		res.year = sign * parseInt(10);
+		int parsed = parseInt(10);
 		if ((res.month = parseByte('-')) == 0) {
 			if (peek() == ':') {
 				// Special case: input was actually +HH:mm or -HHmmss
 				res.format = TemporalType.Format.OFFSET;
-				parseZone(res, res.year);
-				res.year = 0;
+				parseZone(res, parsed, sign);
 			} else {
+				res.year = sign * parsed;
 				res.format = TemporalType.Format.YEAR;
 			}
 		} else {
+			res.year = sign * parsed;
 			parseDayTime(res);
 		}
 	}
@@ -1077,15 +1029,44 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	private void parseNanos(TemporalType.Builder res) {
 		char dot = peek();
 		if (dot == '.') {
-			int st = ++readPosition;
-			int value = parseInt(9);
-			int count = readPosition - st;
-			if (count < 0) {
-				// buffer overflow correction
-				count += input.length;
-			}
-			res.nanos = value * SCALE[count];
+			++readPosition;
+			res.nanos = parseNanosDigits();
 		}
+	}
+
+	private int parseNanosDigits() {
+		int pos = readPosition;
+		if (pos + 9 < inputLength) {
+			char[] b = input;
+			int val = 0;
+			int i = 0;
+			for (; i < 9; i++) {
+				char d = (char) (b[pos] - '0');
+				if (d >= 10) {
+					break;
+				}
+				val = val * 10 + d;
+				pos++;
+			}
+			readPosition = pos;
+			return val * SCALE[i];
+		}
+		return parseNanosSlow();
+	}
+
+	private int parseNanosSlow() {
+		char c = peek();
+		int val = 0;
+		int i = 0;
+		for (; i < 9; i++) {
+			char d = (char) (c - '0');
+			if (d >= 10) {
+				break;
+			}
+			val = val * 10 + d;
+			c = advancePeek();
+		}
+		return val * SCALE[i];
 	}
 
 	private void parseZone(TemporalType.Builder res) {
@@ -1115,12 +1096,11 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		int rp = readPosition;
 		int wp = inputLength;
 		if (rp == wp) {
-			if (refill()) {
-				rp = 0;
-				wp = inputLength;
-			} else {
+			if (!refill()) {
 				return;
 			}
+			rp = 0;
+			wp = inputLength;
 		}
 		char[] buf = input;
 		if (buf[rp] == '[') {
@@ -1132,35 +1112,40 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 					return;
 				}
 			}
-			var ov = overflow;
-			// buffer overflow
-			int op = rp - start;
-			System.arraycopy(buf, start, ov, 0, op);
-			if (refill()) {
-				rp = 0;
-				wp = inputLength;
-				char c;
-				while (rp < wp) {
-					c = buf[rp++];
-					if (c == ']') {
-						res.zoneId = new String(ov, 0, op);
-						readPosition = rp;
-						return;
-					}
-					ov[op++] = c;
-				}
-			}
-			throw new ModelException("Expected closing ] " + describe());
+			parseZoneIdSlow(res, buf, start, rp - start);
 		}
 	}
 
-	private void parseZone(TemporalType.Builder res, int parsedHour) {
-		int sign = parsedHour > 0 ? 1 : -1;
-		parsedHour *= sign;
-		int h = parsedHour < 99 ? parsedHour : parsedHour < 9999 ? parsedHour / 100 : parsedHour / 10000;
-		int m = parsedHour < 99 ? parseByte(':') : parsedHour < 9999 ? parsedHour % 100 : parsedHour / 100 % 100;
-		int s = parsedHour < 9999 ? parseByte(':') : parsedHour % 10;
-		res.offsetTotalSeconds = sign * (h * 3600 + m * 60 + s);
+	private void parseZoneIdSlow(TemporalType.Builder res, char[] buf, int start, int initialLen) {
+		var ov = overflow;
+		int op = initialLen;
+		if (op > ov.length) {
+			throw new ModelException("Zone ID too long " + describe());
+		}
+		System.arraycopy(buf, start, ov, 0, op);
+		while (refill()) {
+			int rp = 0;
+			int wp = inputLength;
+			while (rp < wp) {
+				char c = buf[rp++];
+				if (c == ']') {
+					res.zoneId = new String(ov, 0, op);
+					readPosition = rp;
+					return;
+				}
+				if (op == ov.length) {
+					throw new ModelException("Zone ID too long " + describe());
+				}
+				ov[op++] = c;
+			}
+		}
+		throw new ModelException("Expected closing ] " + describe());
+	}
+
+	private void parseZone(TemporalType.Builder res, int parsedHour, int sign) {
+		int m = parseByte(':');
+		int s = parseByte(':');
+		res.offsetTotalSeconds = sign * (parsedHour * 3600 + m * 60 + s);
 		parseZoneId(res);
 	}
 
