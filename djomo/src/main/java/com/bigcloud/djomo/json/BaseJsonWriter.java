@@ -65,7 +65,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 
 	public BaseJsonWriter(Models context, CharSink sink, JsonWriterConfig config, VisitorFilterFactory... filters) {
 		super(context, config.mergeVisitorFilters(filters));
-		this.nanPolicy = config.nanOutputPolicy();
+		this.nanPolicy = config.getNanOutputPolicy();
 		this.sink = sink;
 		buffers = CharBufferPool.acquire();
 		buffer = buffers.io;

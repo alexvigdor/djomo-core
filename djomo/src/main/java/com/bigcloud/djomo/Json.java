@@ -142,43 +142,63 @@ public class Json {
 	}
 
 	public Object read(InputStream in, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, filters);
+		}
 	}
 
 	public <T> T read(InputStream in, Class<T> type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public <T> T read(InputStream in, StaticType<T> type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public Object read(InputStream in, Type type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public <T> T read(InputStream in, T destination, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), destination, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, destination, filters);
+		}
 	}
 
 	public Object read(byte[] in, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, filters);
+		}
 	}
 
 	public <T> T read(byte[] in, Class<T> type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public <T> T read(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public Object read(byte[] in, Type type, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), type, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, type, filters);
+		}
 	}
 
 	public <T> T read(byte[] in, T destination, ParserFilterFactory... filters) {
-		return read(new Utf8StreamReader(in), destination, filters);
+		try(var reader = new Utf8StreamReader(in)){
+			return read(reader, destination, filters);
+		}
 	}
 
 	public void write(Object data, Writer writer, VisitorFilterFactory... filters) {
@@ -262,15 +282,15 @@ public class Json {
 		ArrayDeque<Object> stages = new ArrayDeque<>();
 		ArrayDeque<Object> dependencies = new ArrayDeque<>();
 		NanOutputPolicy nanOutputPolicy = NanOutputPolicy.NAN_THROWS;
-		int docLimit = -1;
+		long docLimit = -1;
 
 		public JsonBuilder(JsonConfig config) {
-			docLimit = config.parserConfig().docLimit();
-			nanOutputPolicy = config.writerConfig().nanOutputPolicy();
-			for(var pf: config.parserConfig().parserFilters()) {
+			docLimit = config.parserConfig().getDocLimit();
+			nanOutputPolicy = config.writerConfig().getNanOutputPolicy();
+			for(var pf: config.parserConfig().getParserFilters()) {
 				stages.add(pf);
 			}
-			for(var vf: config.writerConfig().visitorFilters()) {
+			for(var vf: config.writerConfig().getVisitorFilters()) {
 				stages.add(vf);
 			}
 		}
@@ -299,7 +319,7 @@ public class Json {
 			return this;
 		}
 
-		public JsonBuilder docLimit(int docLimit) {
+		public JsonBuilder docLimit(long docLimit) {
 			this.docLimit = docLimit;
 			return this;
 		}

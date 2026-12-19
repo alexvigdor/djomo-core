@@ -27,11 +27,13 @@ import com.bigcloud.djomo.internal.ByteBufferPool;
  * A {@link CharSink} that writes UTF-8 to an {@link OutputStream}.
  *
  * <p>
- * Encoding is lenient: unpaired surrogates are written as 3 bytes rather than
- * dropped or rejected, matching the reader. A high surrogate at the end of a
- * chunk is deferred and combined with the start of the next chunk if it is the
- * pair's low half; otherwise it is emitted in order at the start of the next
- * call.
+ * Encoding is strict: unpaired surrogates are substituted with the Unicode
+ * replacement character (U+FFFD, encoded in UTF-8 as EF BF BD), the practice of
+ * modern high-speed UTF-8 serializers. This guarantees the output stream is
+ * strictly valid UTF-8, which the companion {@link Utf8StreamReader} accepts on
+ * input. A high surrogate at the end of a chunk is deferred and combined with
+ * the start of the next chunk if it is the pair's low half; otherwise it is
+ * replaced in order at the start of the next call.
  *
  * <p>
  * The sink's internal UTF-8 buffer is drawn from a shared buffer pool. It is
@@ -141,7 +143,8 @@ public class Utf8StreamSink implements CharSink {
 		if (hi != -1) {
 			if (len == 0) {
 				if (isLast) {
-					up = writeThreeBytes(ubuf, 0, hi);
+					// The deferred high surrogate never got a low half: U+FFFD.
+					up = writeReplacement(ubuf, 0);
 					hi = -1;
 					o.write(ubuf, 0, up);
 				}
@@ -188,13 +191,21 @@ public class Utf8StreamSink implements CharSink {
 				ubuf[up++] = (byte) (0x80 | (c & 0x3f));
 			} else if (c < 0x8000) { // 3 bytes
 				up = writeThreeBytes(ubuf, up, c);
-			} else if ((c & 0xfc00) == 0xd800) {
-				if (cp < len && (buf[cp] & 0xfc00) == 0xdc00) {
+			} else if ((c & 0xfc00) == 0xd800 || (c & 0xfc00) == 0xdc00) {
+				// Note: a lone low surrogate fails the first two checks below and
+				// falls to the replacement branch.
+				if ((c & 0xdc00) != 0xdc00 && cp < len && (buf[cp] & 0xfc00) == 0xdc00) {
+					// A high surrogate followed by a low surrogate: a real pair.
 					up = writeFourBytes(ubuf, up, (c << 10) + buf[cp++] + SUPP_OFFSET);
-				} else if (cp == len && !isLast) {
+				} else if ((c & 0xdc00) != 0xdc00 && cp == len && !isLast) {
+					// A high surrogate at the end of a chunk: defer it; the next
+					// chunk's leading low surrogate combines with it, or it is
+					// replaced with U+FFFD.
 					hi = c;
 				} else {
-					up = writeThreeBytes(ubuf, up, c);
+					// Lone surrogate (unpaired high, or an unpaired low):
+					// substitute U+FFFD so the stream stays strictly valid UTF-8.
+					up = writeReplacement(ubuf, up);
 				}
 			} else {
 				up = writeThreeBytes(ubuf, up, c);
@@ -206,15 +217,28 @@ public class Utf8StreamSink implements CharSink {
 		int c0 = buf[0];
 		int up;
 		int cp;
+		// The deferred unit is always a high surrogate; it combines with a leading
+		// low surrogate, otherwise it is substituted with U+FFFD.
 		if ((c0 & 0xfc00) == 0xdc00) {
 			up = writeFourBytes(ubuf, 0, (hi << 10) + c0 + SUPP_OFFSET);
 			cp = 1;
 		} else {
-			up = writeThreeBytes(ubuf, 0, hi);
+			up = writeReplacement(ubuf, 0);
 			cp = 0;
 		}
 		hi = -1;
 		return (up << 16) | cp;
+	}
+
+	/**
+	 * Write the Unicode replacement character U+FFFD as 3 UTF-8 bytes (EF BF BD);
+	 * returns the new position.
+	 */
+	private static int writeReplacement(byte[] ubuf, int up) {
+		ubuf[up++] = (byte) 0xEF;
+		ubuf[up++] = (byte) 0xBF;
+		ubuf[up++] = (byte) 0xBD;
+		return up;
 	}
 
 	/**

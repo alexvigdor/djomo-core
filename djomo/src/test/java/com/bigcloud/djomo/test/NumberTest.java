@@ -16,15 +16,21 @@
 package com.bigcloud.djomo.test;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Arrays;
 
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.api.NanOutputPolicy;
+import com.bigcloud.djomo.base.BaseParserFilter;
 
 public class NumberTest {
+	Json json = new Json();
+
 	@Test
 	public void testDoubles() throws IOException {
 		Json json = Json.builder().nanOutputPolicy(NanOutputPolicy.NAN_AS_TOKEN).build();
@@ -84,7 +90,6 @@ public class NumberTest {
 
 	@Test
 	public void testMaxMin() throws IOException {
-		Json json = new Json();
 		for (Long testCase : new Long[] { Long.MAX_VALUE, Long.MAX_VALUE - 1, Long.MIN_VALUE, Long.MIN_VALUE + 1 }) {
 			Long parsed = json.fromString(testCase.toString(), Long.class);
 			Assert.assertEquals(parsed, testCase);
@@ -93,7 +98,6 @@ public class NumberTest {
 
 	@Test
 	public void testDeepLoops() throws IOException {
-		Json json = new Json();
 		char[] sample = new char[100];
 		Arrays.fill(sample, ' ');
 		sample[90] = '1';
@@ -113,5 +117,114 @@ public class NumberTest {
 		Assert.assertEquals(lval, -12);
 		dval = json.fromString(sampleString, Double.class);
 		Assert.assertEquals(dval, -12);
+	}
+
+	@Test
+	public void testOverflowParse() {
+		String sample = "9007199254740993";
+		Number n = json.fromString(sample, Number.class);
+		Assert.assertEquals(n, 9007199254740993l);
+	}
+
+	@DataProvider(name = "toughNumbers")
+	public Number[] provideToughNumbers() {
+		char[] bigInt = new char[16000];
+		Arrays.fill(bigInt, '1');
+		String bigString = new String(bigInt);
+
+		return new Number[] {
+				9007199254740993l,
+				-9007199254740993l,
+				new BigDecimal("1e1000"),
+				new BigDecimal("1e-1000"),
+				new BigInteger(bigString),
+				new BigDecimal(bigString.concat(".1"))
+		};
+	}
+
+	public record NumberHolder(Number number) {
+	};
+
+	@Test(dataProvider = "toughNumbers")
+	public void testOverflow(Number n) {
+		NumberHolder nh = new NumberHolder(n);
+		String ser = json.toString(nh);
+		NumberHolder rt = json.fromString(ser, NumberHolder.class);
+		Assert.assertEquals(rt, nh);
+	}
+
+	@Test(dataProvider = "toughNumbers")
+	public void testOverflowString(Number n) {
+		NumberHolder nh = new NumberHolder(n);
+		String ser = json.toString(nh);
+		StringSeqFilter filter = new StringSeqFilter();
+		NumberHolder rt = json.fromString(ser, NumberHolder.class, filter);
+		Assert.assertEquals(rt, nh);
+	}
+
+	@Test
+	public void testIntegerBoundaries() {
+		// values within int range are represented as Integer
+		Assert.assertEquals(json.fromString("2147483647", Number.class), Integer.valueOf(Integer.MAX_VALUE));
+		Assert.assertEquals(json.fromString("-2147483648", Number.class), Integer.valueOf(Integer.MIN_VALUE));
+		Assert.assertEquals(json.fromString("-2147483649", Number.class), Long.valueOf(-2147483649l));
+		// values beyond int range are represented as Long, exactly
+		Assert.assertEquals(json.fromString("2147483648", Number.class), Long.valueOf(2147483648l));
+		Assert.assertEquals(json.fromString("9223372036854775807", Number.class), Long.valueOf(Long.MAX_VALUE));
+		Assert.assertEquals(json.fromString("-9223372036854775808", Number.class), Long.valueOf(Long.MIN_VALUE));
+		// values beyond long range overflow into BigInteger, exactly
+		Assert.assertEquals(json.fromString("9223372036854775808", Number.class),
+				new BigInteger("9223372036854775808"));
+		Assert.assertEquals(json.fromString("-9223372036854775809", Number.class),
+				new BigInteger("-9223372036854775809"));
+		// negative zero collapses to zero
+		Assert.assertEquals(json.fromString("-0", Number.class), Integer.valueOf(0));
+	}
+
+	@Test
+	public void testBigIntegerOverflow() {
+		String sample = "1" + "0".repeat(30);
+		Number n = json.fromString(sample, Number.class);
+		Assert.assertEquals(n, new BigInteger(sample));
+		// a long with many leading zeros is still parsed by value
+		String padded = "0".repeat(80) + "9007199254740993";
+		Assert.assertEquals(json.fromString(padded, Number.class), Long.valueOf(9007199254740993l));
+	}
+
+	@Test
+	public void testBigDecimalPrecision() {
+		String digits = "9".repeat(50);
+		String sample = digits + "." + digits;
+		Number n = json.fromString(sample, Number.class);
+		Assert.assertEquals(n, new BigDecimal(sample));
+		// short floating point tokens remain doubles
+		Assert.assertEquals(json.fromString("1.234e-0", Number.class), Double.valueOf(1.234));
+	}
+
+	@Test
+	public void testGenericCharSequence() throws IOException {
+		// exercise the non-CharArraySequence path by coercing parsed tokens to String
+		StringSeqFilter filter = new StringSeqFilter();
+		Assert.assertEquals(json.fromString("9007199254740993", Number.class, filter), Long.valueOf(9007199254740993l));
+		Assert.assertEquals(json.fromString("-2147483649", Number.class, filter), Long.valueOf(-2147483649l));
+		Assert.assertEquals(json.fromString("9223372036854775808", Number.class, filter),
+				new BigInteger("9223372036854775808"));
+		String digits = "9".repeat(50);
+		String sample = digits + "." + digits;
+		Assert.assertEquals(json.fromString(sample, Number.class, filter), new BigDecimal(sample));
+		Assert.assertEquals(json.fromString("1.234e-0", Number.class, filter), Double.valueOf(1.234));
+	}
+
+	/**
+	 * A parser filter that replaces token CharSequences with plain Strings so that
+	 * NumberModel takes its generic CharSequence path instead of the char[] fast
+	 * path.
+	 */
+	private static class StringSeqFilter extends BaseParserFilter {
+		@Override
+		public CharSequence parseString() {
+			CharSequence cs = super.parseString();
+			return cs == null ? null : cs.toString();
+		}
 	}
 }

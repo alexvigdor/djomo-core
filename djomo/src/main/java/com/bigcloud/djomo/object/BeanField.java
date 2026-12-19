@@ -60,7 +60,7 @@ public class BeanField implements Field, Cloneable {
 				: mutator;
 		this.name = name;
 		if (name.length() < 1000) {
-			this.key = new SafeString(name);
+			this.key = SafeString.safeStringFor(name);
 		} else {
 			this.key = name;
 		}
@@ -75,7 +75,7 @@ public class BeanField implements Field, Cloneable {
 		this.mutator = mutator;
 		this.name = name;
 		if (key instanceof String cs && cs.length() < 1000) {
-			key = new SafeString(cs);
+			key = SafeString.safeStringFor(cs);
 		}
 		this.key = key;
 		this.model = model;

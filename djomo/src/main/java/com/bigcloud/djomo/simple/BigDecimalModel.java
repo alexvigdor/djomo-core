@@ -24,7 +24,6 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
 import com.bigcloud.djomo.internal.CharArraySequence;
-import com.bigcloud.djomo.json.SafeString;
 
 public class BigDecimalModel extends BaseModel<BigDecimal> {
 
@@ -43,7 +42,7 @@ public class BigDecimalModel extends BaseModel<BigDecimal> {
 
 	@Override
 	public void visit(BigDecimal obj, Visitor visitor) {
-		visitor.visitString(new SafeString(obj.toString()));
+		visitor.visitString(obj.toString());
 	}
 
 	@SuppressWarnings("unchecked")

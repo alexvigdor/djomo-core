@@ -71,7 +71,7 @@ public class PrimitiveTest {
 				.ch('C')
 				.build();
 		String json = Json.toString(ps);
-		for(int i = 0; i < 24; i++) {
+		for(int i = 1; i < 24; i++) {
 			try(DripReader reader = new DripReader(new StringReader(json), i)){
 				Primitives rt = Json.read(reader, Primitives.class);
 				Assert.assertEquals(rt, ps);
@@ -111,7 +111,7 @@ public class PrimitiveTest {
 				.uuid(UUID.randomUUID())
 				.build();
 		String json = Json.toString(ps);
-		for(int i = 0; i < 24; i++) {
+		for(int i = 1; i < 24; i++) {
 			try(DripReader reader = new DripReader(new StringReader(json), i)){
 				PrimitiveWrappers rt = Json.read(reader, PrimitiveWrappers.class);
 				Assert.assertEquals(rt, ps);

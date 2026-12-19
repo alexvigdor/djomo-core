@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import com.bigcloud.djomo.ModelType;
 import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
+
 /**
  * Limit the number of items visited in a ListModel.  -1 is unlimited.
  * 
@@ -43,8 +44,14 @@ public class LimitVisitor extends BaseVisitorFilter {
 
 	@Override
 	public <T> void visitList(T model, ListModel<T> definition) {
-		var streamModel = ModelType.of(Stream.class, definition.itemModel().getType());
-		visitor.visitList(definition.stream(model).limit(limitSupplier.get()), models().get(streamModel));
+		var limit = limitSupplier.get();
+		if(limit >= 0) {
+			var streamModel = ModelType.of(Stream.class, definition.itemModel().getType());
+			visitor.visitList(definition.stream(model).limit(limit), models().get(streamModel));
+		}
+		else {
+			visitor.visitList(model, definition);
+		}
 	}
 
 

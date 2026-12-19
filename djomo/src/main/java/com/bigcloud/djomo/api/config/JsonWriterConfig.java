@@ -20,11 +20,20 @@ import java.util.Arrays;
 import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 
-public record JsonWriterConfig(NanOutputPolicy nanOutputPolicy, VisitorFilterFactory... visitorFilters) {
+public class JsonWriterConfig {
+	private final NanOutputPolicy nanOutputPolicy;
+	private final VisitorFilterFactory[] visitorFilters;
+
+	public JsonWriterConfig(NanOutputPolicy nanOutputPolicy, VisitorFilterFactory... visitorFilters) {
+		this.nanOutputPolicy = nanOutputPolicy;
+		this.visitorFilters = visitorFilters == null ? new VisitorFilterFactory[0]
+				: Arrays.copyOf(visitorFilters, visitorFilters.length);
+	}
+
 	public VisitorFilterFactory[] mergeVisitorFilters(VisitorFilterFactory... visitorFilters) {
 		int nvfl;
 		if (visitorFilters == null || (nvfl = visitorFilters.length) == 0) {
-			return this.visitorFilters;
+			return getVisitorFilters();
 		}
 		var tvfl = this.visitorFilters.length;
 		if (tvfl == 0) {
@@ -34,5 +43,18 @@ public record JsonWriterConfig(NanOutputPolicy nanOutputPolicy, VisitorFilterFac
 		var rval = Arrays.copyOf(this.visitorFilters, len);
 		System.arraycopy(visitorFilters, 0, rval, tvfl, nvfl);
 		return rval;
+	}
+
+	public VisitorFilterFactory[] getVisitorFilters() {
+		var vf = this.visitorFilters;
+		var vfl = vf.length;
+		if (vfl == 0) {
+			return vf;
+		}
+		return Arrays.copyOf(vf, vfl);
+	}
+
+	public NanOutputPolicy getNanOutputPolicy() {
+		return nanOutputPolicy;
 	}
 }

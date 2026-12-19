@@ -269,4 +269,13 @@ public class PropertyTests {
 		Assert.assertEquals(rt4.getFoo(), null);
 	}
 
+	public static record BadNameRecord(@Property("\n\f\t\r\b\u0001\u001F foo\\-\"bar") String foo) {
+	};
+
+	@Test
+	public void testBadPropertyName() {
+		BadNameRecord bnr = new BadNameRecord("val");
+		String str = json.toString(bnr);
+		Assert.assertEquals(str, "{\"\\n\\f\\t\\r\\b\\u0001\\u001f foo\\\\-\\\"bar\":\"val\"}");
+	}
 }

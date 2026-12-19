@@ -20,10 +20,10 @@ import java.io.IOException;
 import java.io.Reader;
 
 public class DocLimitingReader extends FilterReader {
-	final int limit;
-	int remaining;
+	final long limit;
+	long remaining;
 
-	public DocLimitingReader(Reader in, int limit) {
+	public DocLimitingReader(Reader in, long limit) {
 		super(in);
 		this.limit = limit;
 		remaining = limit;
@@ -32,9 +32,29 @@ public class DocLimitingReader extends FilterReader {
 	@Override
 	public int read(char[] buf, int pos, int len) throws IOException {
 		int read = in.read(buf, pos, len);
-		if((remaining -= read) < 0) {
-			throw new IOException("Document exceeds maximum length of " + limit + " characters.");
+		checkDocLength(remaining -= read);
+		return read;
+	}
+
+	@Override
+	public int read() throws IOException {
+		int read = in.read();
+		if (read >= 0) {
+			checkDocLength(--remaining);
 		}
 		return read;
+	}
+
+	@Override
+	public long skip(long numChars) throws IOException {
+		long skipped = in.skip(numChars);
+		checkDocLength(remaining -= skipped);
+		return skipped;
+	}
+
+	private void checkDocLength(long remaining) throws IOException {
+		if (remaining < 0) {
+			throw new IOException("Document exceeds maximum length of " + limit + " characters.");
+		}
 	}
 }

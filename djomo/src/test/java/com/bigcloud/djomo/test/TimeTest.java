@@ -76,7 +76,7 @@ public class TimeTest {
 		String json = Json.toString(bean, "  ");
 		TimeBean rt = Json.fromString(json, TimeBean.class);
 		Assert.assertEquals(rt, bean);
-		for(int i = 0; i < 24; i++) {
+		for(int i = 1; i < 24; i++) {
 			try(DripReader reader = new DripReader(new StringReader(json), i)){
 				TimeBean rt2 = Json.read(reader, TimeBean.class);
 				Assert.assertEquals(rt2, bean);

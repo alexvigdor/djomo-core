@@ -19,6 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.Charset;
+import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 
 import org.testng.Assert;
@@ -35,12 +36,13 @@ import com.bigcloud.djomo.io.Utf8StreamReader;
  * <p>The old mask reduces to a plain bit-15 test for the 16-bit codes produced by 2-
  * and 3-byte sequences. Consequently every 3-byte character at or above U+0800 (CJK,
  * Hangul, BOM, ...) was expanded into a bogus surrogate pair whose high member is not
- * even a high surrogate. The tests marked below assert the correct single-char output
- * (and a lone-surrogate char for sequences decoding into the surrogate window).
+ * even a high surrogate. The tests marked below assert the correct single-char output.
  *
- * <p><b>Characterization (green):</b> the reader never throws on malformed bytes and
- * never emits U+FFFD; it fabricates characters. These tests pin the current lenient
- * behavior so that any future hardening is a deliberate, visible change.
+ * <p><b>Policy:</b> decoding is strict. Malformed input -- overlong encodings, encoded
+ * surrogate codepoints, orphan continuation bytes, invalid lead bytes, codepoints above
+ * U+10FFFF, and sequences truncated at EOF -- throws
+ * {@link MalformedInputException}. These tests pin that strict behavior so that any
+ * future relaxation is a deliberate, visible change.
  */
 public class Utf8StreamReaderMalformedTest {
 
@@ -128,106 +130,103 @@ public class Utf8StreamReaderMalformedTest {
 			}
 		});
 		char[] dest = new char[8];
-		// First window (E2 82) completes nothing: current behavior returns 0.
-		Assert.assertEquals(reader.read(dest), 0);
-		// Second window (AC) completes the sequence.
+		// The reader never returns 0 for len > 0: it pulls stream windows until a
+		// complete character is available, so the first read delivers "€".
 		Assert.assertEquals(new String(dest, 0, reader.read(dest)), "€");
 		Assert.assertEquals(reader.read(dest), -1);
 	}
 
 	//
-	// Malformed input: the reader is consistently lenient (green characterization).
+	// Malformed input: the reader is strict and throws MalformedInputException.
 	//
 
 	@Test
 	public void testTruncatedSequenceAtEof() throws IOException {
-		// A multi-byte sequence cut off at EOF is silently dropped: preceding
-		// characters are returned, EOF (-1) is reported, and -1 is sticky.
-		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xC3 }, "ab");
-		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xE0, (byte) 0xA0 }, "ab");
-		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xF0, (byte) 0x9F, (byte) 0x8C }, "ab");
-		checkTruncatedAtEof(new byte[]{ (byte) 0xE0, (byte) 0xA0 }, "");
-		checkTruncatedAtEof(new byte[]{ (byte) 0xF0, (byte) 0x9F, (byte) 0x8C }, "");
+		// A multi-byte sequence cut off at EOF throws MalformedInputException when
+		// the reader reaches the end of the input with an incomplete sequence.
+		// Reads may still deliver valid characters preceding the truncation on
+		// earlier calls; -1 is never reported for malformed input.
+		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xC3 });
+		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xE0, (byte) 0xA0 });
+		checkTruncatedAtEof(new byte[]{ 'a', 'b', (byte) 0xF0, (byte) 0x9F, (byte) 0x8C });
+		checkTruncatedAtEof(new byte[]{ (byte) 0xE0, (byte) 0xA0 });
+		checkTruncatedAtEof(new byte[]{ (byte) 0xF0, (byte) 0x9F, (byte) 0x8C });
 	}
 
-	private static void checkTruncatedAtEof(byte[] data, String expected) throws IOException {
+	private static void checkTruncatedAtEof(byte[] data) throws IOException {
+		checkTruncatedAtEof(data, new Utf8StreamReader(data));
+		checkTruncatedAtEof(data, new Utf8StreamReader(new ByteArrayInputStream(data)));
+	}
+
+	private static void checkTruncatedAtEof(byte[] data, Reader reader) throws IOException {
 		char[] dest = new char[16];
-		Reader bytewise = new Utf8StreamReader(data);
-		int n = bytewise.read(dest);
-		Assert.assertEquals(n, expected.length(), "byte[] ctor, input=" + hex(data));
-		if (n > 0) {
-			Assert.assertEquals(new String(dest, 0, n), expected, "byte[] ctor, input=" + hex(data));
+		try {
+			while (reader.read(dest) > 0) {
+				// drain any valid characters preceding the truncation
+			}
+			Assert.fail("expected MalformedInputException, EOF reached cleanly for input=" + hex(data));
+		} catch (MalformedInputException e) {
+			// expected
 		}
-		Assert.assertEquals(bytewise.read(dest), -1, "byte[] ctor EOF, input=" + hex(data));
-		Assert.assertEquals(bytewise.read(dest), -1, "byte[] ctor EOF sticky, input=" + hex(data));
-		Reader streaming = new Utf8StreamReader(new ByteArrayInputStream(data));
-		n = streaming.read(dest);
-		Assert.assertEquals(n, expected.length(), "stream ctor, input=" + hex(data));
-		if (n > 0) {
-			Assert.assertEquals(new String(dest, 0, n), expected, "stream ctor, input=" + hex(data));
+	}
+
+	@Test
+	public void testIncompleteInputThrowsMalformed() throws IOException {
+		// Input that is exactly one incomplete sequence: the reader pulls to EOF and
+		// throws on the first read; it never returns 0 (the old Reader-contract wart).
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xC3 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xF0 });
+	}
+
+	@Test
+	public void testStrayContinuationByteRejected() throws IOException {
+		// A stray continuation byte (0x80-0xBF) where a lead byte is expected is
+		// malformed; the old lenient reader treated it as a 4-byte lead and absorbed
+		// following bytes into a fabricated character.
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xA9, 'a', 'b', 'c' });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xA9, 'a' });
+		expectMalformedOnFirstRead(new byte[]{ 'a', 'b', (byte) 0xA9 });
+	}
+
+	@Test
+	public void testInvalidContinuationByteRejected() throws IOException {
+		// A non-continuation byte inside a sequence is malformed; the old lenient
+		// reader masked it to its low 6 bits and fabricated a character
+		// (C3 41 yielded U+00C1).
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xC3, 0x41, 'x' });
+	}
+
+	@Test
+	public void testOverlongEncodingsRejected() throws IOException {
+		// Overlong encodings of NUL are malformed and throw.
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xC0, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xE0, (byte) 0x80, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xF0, (byte) 0x80, (byte) 0x80, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xE0, (byte) 0x80, (byte) 0x80, 'x' });
+	}
+
+	@Test
+	public void testOutOfRangeCodepointsRejected() throws IOException {
+		// Sequences above U+10FFFF (F4 lead past 8F, F5+ leads) are malformed.
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xF4, (byte) 0x90, (byte) 0x80, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xF5, (byte) 0x80, (byte) 0x80, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xF8, (byte) 0x80, (byte) 0x80, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xFF, 'a', 'b', 'c' });
+	}
+
+	private static void expectMalformedOnFirstRead(byte[] data) throws IOException {
+		expectMalformed(data, new Utf8StreamReader(data));
+		expectMalformed(data, new Utf8StreamReader(new ByteArrayInputStream(data)));
+	}
+
+	private static void expectMalformed(byte[] data, Reader reader) throws IOException {
+		char[] dest = new char[16];
+		try {
+			reader.read(dest);
+			Assert.fail("expected MalformedInputException for input=" + hex(data));
+		} catch (MalformedInputException e) {
+			// expected
 		}
-		Assert.assertEquals(streaming.read(dest), -1, "stream ctor EOF, input=" + hex(data));
-		Assert.assertEquals(streaming.read(dest), -1, "stream ctor EOF sticky, input=" + hex(data));
-	}
-
-	@Test
-	public void testIncompleteInputReturnsZeroThenEof() throws IOException {
-		// Current behavior: input that is exactly one incomplete sequence returns 0
-		// on the first read (a Reader-contract wart: 0 with len > 0) and then -1.
-		char[] dest = new char[16];
-		Reader reader = new Utf8StreamReader(new byte[]{ (byte) 0xC3 });
-		Assert.assertEquals(reader.read(dest), 0);
-		Assert.assertEquals(reader.read(dest), -1);
-		Reader streaming = new Utf8StreamReader(new ByteArrayInputStream(new byte[]{ (byte) 0xF0 }));
-		Assert.assertEquals(streaming.read(dest), 0);
-		Assert.assertEquals(streaming.read(dest), -1);
-	}
-
-	@Test
-	public void testStrayContinuationByteStartsFakeSequence() throws IOException {
-		// A stray continuation byte (0x80-0xBF) is treated as a 4-byte lead and eats
-		// the next three bytes, absorbing valid ASCII into a single fabricated pair.
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xA9, 'a', 'b', 'c' }), "\uD946\uDCA3");
-	}
-
-	@Test
-	public void testStrayContinuationByteTruncated() throws IOException {
-		// With fewer than three followers, the fake sequence is cut off at EOF:
-		// preceding characters are returned, then 0, then sticky -1.
-		char[] dest = new char[16];
-		Reader reader = new Utf8StreamReader(new byte[]{ (byte) 0xA9, 'a' });
-		Assert.assertEquals(reader.read(dest), 0);
-		Assert.assertEquals(reader.read(dest), -1);
-		Reader streaming = new Utf8StreamReader(new ByteArrayInputStream(new byte[]{ 'a', 'b', (byte) 0xA9 }));
-		int n = streaming.read(dest);
-		Assert.assertEquals(n, 2);
-		Assert.assertEquals(new String(dest, 0, n), "ab");
-		Assert.assertEquals(streaming.read(dest), -1);
-	}
-
-	@Test
-	public void testInvalidContinuationByteAbsorbed() throws IOException {
-		// A non-continuation byte inside a sequence is masked to its low 6 bits and
-		// folded into the codepoint, fabricating a single character:
-		// C3 41 yields 0x03 << 6 | (0x41 & 0x3F) = U+00C1.
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xC3, 0x41, 'x' }), "\u00C1x");
-	}
-
-	@Test
-	public void testOverlongEncodingsAccepted() throws IOException {
-		// Overlong encodings of NUL decode to U+0000 rather than being rejected.
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xC0, (byte) 0x80 }), "\u0000");
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xE0, (byte) 0x80, (byte) 0x80 }), "\u0000");
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xF0, (byte) 0x80, (byte) 0x80, (byte) 0x80 }), "\u0000");
-		Assert.assertEquals(readAllStream(new byte[]{ (byte) 0xE0, (byte) 0x80, (byte) 0x80, 'x' }), "\u0000x");
-	}
-
-	@Test
-	public void testOutOfRangeCodepointsFabricatePairs() throws IOException {
-		// 4-byte sequences decoding above U+10FFFF fabricate a surrogate pair for
-		// the out-of-range codepoint rather than emitting U+FFFD.
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xF5, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF }), "\uDDBF\uDFFF");
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xFF, 'a', 'b', 'c' }), "\uDF46\uDCA3");
 	}
 
 	//
@@ -266,11 +265,12 @@ public class Utf8StreamReaderMalformedTest {
 	}
 
 	@Test
-	public void testSurrogateWindowDecodesToLoneSurrogate() throws IOException {
-		// Regression: a 3-byte sequence decoding into the surrogate window was
-		// expanded into a bogus pair (U+D800 decoded as U+D7F6 U+DC00). Lenient
-		// behavior: emit the lone surrogate char as-is, consistent with String.
-		Assert.assertEquals(readAll(new byte[]{ (byte) 0xED, (byte) 0xA0, (byte) 0x80 }), "\uD800");
+	public void testSurrogateWindowRejected() throws IOException {
+		// Surrogate codepoints encoded as UTF-8 (ED A0-BF 80-BF) are not well-formed
+		// UTF-8 (RFC 3629) and throw under the strict policy. Before the bit-15 fix
+		// these decoded as a bogus pair; the lenient phase emitted lone surrogate chars.
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xED, (byte) 0xA0, (byte) 0x80 });
+		expectMalformedOnFirstRead(new byte[]{ (byte) 0xED, (byte) 0xBF, (byte) 0xBF });
 	}
 
 }

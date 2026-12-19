@@ -19,11 +19,20 @@ import java.util.Arrays;
 
 import com.bigcloud.djomo.api.ParserFilterFactory;
 
-public record JsonParserConfig(int docLimit, ParserFilterFactory... parserFilters) {
+public class JsonParserConfig {
+	private final long docLimit;
+	private final ParserFilterFactory[] parserFilters;
+
+	public JsonParserConfig(long docLimit, ParserFilterFactory... parserFilters) {
+		this.docLimit = docLimit;
+		this.parserFilters = parserFilters == null ? new ParserFilterFactory[0]
+				: Arrays.copyOf(parserFilters, parserFilters.length);
+	}
+
 	public ParserFilterFactory[] mergeParserFilters(ParserFilterFactory... parserFilters) {
 		int npfl;
 		if (parserFilters == null || (npfl = parserFilters.length) == 0) {
-			return this.parserFilters;
+			return getParserFilters();
 		}
 		var tpfl = this.parserFilters.length;
 		if (tpfl == 0) {
@@ -33,5 +42,18 @@ public record JsonParserConfig(int docLimit, ParserFilterFactory... parserFilter
 		var rval = Arrays.copyOf(this.parserFilters, len);
 		System.arraycopy(parserFilters, 0, rval, tpfl, npfl);
 		return rval;
+	}
+
+	public ParserFilterFactory[] getParserFilters() {
+		var pf = this.parserFilters;
+		var pfl = pf.length;
+		if (pfl == 0) {
+			return pf;
+		}
+		return Arrays.copyOf(pf, pfl);
+	}
+
+	public long getDocLimit() {
+		return docLimit;
 	}
 }

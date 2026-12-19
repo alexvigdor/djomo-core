@@ -102,8 +102,9 @@ public class Utf8Test {
 	//
 
 	//
-	// Sunk bytes are decoded through djomo's own reader: it round-trips unpaired
-	// surrogates as-is, while the JDK decoder would replace them with U+FFFD.
+	// The sink substitutes unpaired surrogates with U+FFFD, so its output is
+	// strictly valid UTF-8 and round-trips through the strict reader, which
+	// rejects encoded surrogates on input.
 	//
 
 	private static String decodeBytes(byte[] data) throws IOException {
@@ -160,13 +161,13 @@ public class Utf8Test {
 
 	@Test
 	public void testUnpairedHighMidBuffer() throws IOException {
-		// A lone high surrogate mid-buffer is 3 bytes UTF-8; it must not eat the 'a'.
-		Assert.assertEquals(sinkToString("\uD800a", false), "\uD800a");
+		// A lone high surrogate mid-buffer is substituted with U+FFFD; it must not eat 'a'.
+		Assert.assertEquals(sinkToString("\uD800a", false), "\uFFFDa");
 	}
 
 	@Test
 	public void testLoneLowSurrogate() throws IOException {
-		Assert.assertEquals(sinkToString("\uDC00", false), "\uDC00");
+		Assert.assertEquals(sinkToString("\uDC00", false), "\uFFFD");
 	}
 
 	@Test
@@ -181,8 +182,8 @@ public class Utf8Test {
 		buf[0] = 'a';
 		buf[1] = 'b';
 		sink.next(2);
-		// The high deferred at the first chunk end must be emitted in order, before 'ab'.
-		Assert.assertEquals(decodeBytes(baos.toByteArray()), "\ud800\ud801ab");
+		// The highs deferred at chunk ends must be replaced in order, before 'ab'.
+		Assert.assertEquals(decodeBytes(baos.toByteArray()), "\uFFFD\uFFFDab");
 	}
 
 	@Test
@@ -197,7 +198,7 @@ public class Utf8Test {
 		buf[0] = 'y';
 		buf[1] = 'z';
 		sink.next(2);
-		Assert.assertEquals(decodeBytes(baos.toByteArray()), "x\ud800yz");
+		Assert.assertEquals(decodeBytes(baos.toByteArray()), "x\uFFFDyz");
 	}
 
 	@Test
@@ -221,10 +222,10 @@ public class Utf8Test {
 		char[] buf = { '\uD800' };
 		sink.buffer(buf);
 		sink.next(1);
-		// The document ends with the deferred high; last() must emit it.
+		// The document ends with the deferred high; last() must replace it.
 		sink.buffer(new char[0]);
 		sink.last(0);
-		Assert.assertEquals(decodeBytes(baos.toByteArray()), "\uD800");
+		Assert.assertEquals(decodeBytes(baos.toByteArray()), "\uFFFD");
 	}
 
 	@Test

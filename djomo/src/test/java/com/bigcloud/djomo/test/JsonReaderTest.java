@@ -21,6 +21,7 @@ import static org.testng.Assert.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -98,9 +99,64 @@ public class JsonReaderTest {
 		String json = "{\"name\":\"abcd\\\\efg\\\"ij\\u4f60k\\u{f914}\\u{1f914}l\"}";
 		MutableModel model = Json.fromString(json, MutableModel.class);
 		assertEquals(model.getName(), "abcd\\efg\"ij你k樂🤔l");
-		for (int i = 0; i < 24; i++) {
+	}
+
+	@Test
+	public void testEscapedDripReader() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij\\u4f60k\\u{f914}\\u{1f914}l\"}";
+		for (int i = 1; i < 24; i++) {
 			try (DripReader reader = new DripReader(new StringReader(json), i)) {
 				MutableModel dm = Json.read(reader, MutableModel.class);
+				assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+			}
+		}
+	}
+
+	@Test
+	public void testEscapedDripStream() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij\\u4f60k\\u{f914}\\u{1f914}l\"}";
+		for (int i = 20; i < 24; i++) {
+			try (DripInputStream stream = new DripInputStream(
+					new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), i)) {
+				MutableModel dm = Json.read(stream, MutableModel.class);
+				assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+			}
+		}
+	}
+
+	@Test
+	public void testUnicodeString() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij你k樂🤔l\"}";
+		MutableModel dm = Json.fromString(json, MutableModel.class);
+		assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+	}
+	
+	@Test
+	public void testUnicodeStream() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij你k樂🤔l\"}";
+		MutableModel dm = Json.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), MutableModel.class);
+		assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+	}
+
+	@Test
+	public void testUnicodeDripReader() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij你k樂🤔l\"}";
+		for (int i = 1; i < 24; i++) {
+			try (DripReader reader = new DripReader(
+					new StringReader(json), i)) {
+				MutableModel dm = Json.read(reader, MutableModel.class);
+				assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
+			}
+		}
+	}
+
+	@Test
+	public void testUnicodeDripStream() throws IOException {
+		String json = "{\"name\":\"abcd\\\\efg\\\"ij你k樂🤔l\"}";
+		for (int i = 1; i < 24; i++) {
+			try (DripInputStream stream = new DripInputStream(
+					new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), i)) {
+				MutableModel dm = Json.read(stream, MutableModel.class);
 				assertEquals(dm.getName(), "abcd\\efg\"ij你k樂🤔l");
 			}
 		}

@@ -47,8 +47,10 @@ public class LimitParser extends BaseParserFilter {
 	@Override
 	public Object parseList(ListModel model) {
 		if (!(model instanceof LimitModel)) {
-			model = new LimitModel(model, limitSupplier.get());
-
+			var limit = limitSupplier.get();
+			if(limit >= 0) {
+				model = new LimitModel(model, limit);
+			}
 		}
 		return parser.parseList(model);
 	}
@@ -56,7 +58,10 @@ public class LimitParser extends BaseParserFilter {
 	@Override
 	public Object parse(Model model) {
 		if (model instanceof ListModel lm) {
-			model = new LimitModel(lm, limitSupplier.get());
+			var limit = limitSupplier.get();
+			if(limit >= 0) {
+				model = new LimitModel(lm, limit);
+			}
 		}
 		return parser.parse(model);
 	}

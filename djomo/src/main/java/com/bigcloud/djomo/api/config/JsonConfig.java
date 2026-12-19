@@ -21,7 +21,7 @@ import com.bigcloud.djomo.filter.visitors.LimitDepthVisitor;
 
 public record JsonConfig(JsonParserConfig parserConfig, JsonWriterConfig writerConfig) {
 	/**
-	 * Default configuration limits parser to 128 MB doc size (64 million chars) and 1000 levels of depth, 
+	 * Default configuration limits parser to 64 million chars and 1000 levels of depth, 
 	 * and throws an exception if NaN or Infinity values are encountered during writing.
 	 */
 	public static final JsonConfig DEFAULT = new JsonConfig(

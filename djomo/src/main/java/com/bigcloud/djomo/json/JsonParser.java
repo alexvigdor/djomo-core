@@ -72,7 +72,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 
 	public JsonParser(Models context, Reader source, JsonParserConfig config, ParserFilterFactory... filters) {
 		super(context, config.mergeParserFilters(filters));
-		this.source = config.docLimit() > 0 ? new DocLimitingReader(source, config.docLimit()) : source;
+		this.source = config.getDocLimit() > 0 ? new DocLimitingReader(source, config.getDocLimit()) : source;
 		buffers = CharBufferPool.acquire();
 		input = buffers.io;
 		overflow = buffers.scratch;

@@ -28,7 +28,6 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
-import com.bigcloud.djomo.json.SafeStringBuilder;
 
 /**
  * Used to provide customized string formatting for java.time objects
@@ -79,9 +78,7 @@ public class DateTimeFormatterModel<T extends TemporalAccessor> extends BaseMode
 
 	@Override
 	public void visit(T obj, Visitor visitor) {
-		var builder = new StringBuilder(32);
-		format.formatTo(obj, builder);
-		visitor.visitString(new SafeStringBuilder(builder));
+		visitor.visitString(format.format(obj));
 	}
 
 }

@@ -24,6 +24,9 @@ public class DripReader extends FilterReader {
 
 	protected DripReader(Reader in, int chars) {
 		super(in);
+		if(chars < 1) {
+			throw new IllegalArgumentException("chars must be greater than zero");
+		}
 		this.chars = chars;
 	}
 
