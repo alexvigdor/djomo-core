@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.json;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -98,6 +100,27 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		int p = reserve(cl);
 		System.arraycopy(chars, 0, buffer, p, cl);
 		pos = p + cl;
+	}
+
+	/**
+	 * Append the characters of a token directly to the output, without quoting or
+	 * escaping, chunking across buffer boundaries as needed.
+	 */
+	private void appendBareToken(String token) {
+		int len = token.length();
+		int start = 0;
+		while (true) {
+			int room = BUF_LEN - pos;
+			int copy = Math.min(room, len - start);
+			token.getChars(start, start + copy, buffer, pos);
+			pos += copy;
+			start += copy;
+			if (start == len) {
+				return;
+			}
+			sink.next(pos);
+			pos = 0;
+		}
 	}
 
 	@Override
@@ -388,6 +411,16 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		else {
 			pos = DoublePrinter.printDouble(value, buffer, p);
 		}
+	}
+
+	@Override
+	public void visitBigInteger(BigInteger value) {
+		appendBareToken(value.toString());
+	}
+
+	@Override
+	public void visitBigDecimal(BigDecimal value) {
+		appendBareToken(value.toString());
 	}
 
 	@Override

@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -55,6 +57,22 @@ public interface Visitor {
 	void visitBoolean(boolean value);
 
 	void visitString(CharSequence value);
+
+	/**
+	 * Visit a {@link BigInteger} as a bare numeric token. Visitors that produce a
+	 * textual representation may choose to quote it as a string by delegating to
+	 * {@link #visitString(CharSequence)}, typically via a filter built from a
+	 * {@link com.bigcloud.djomo.api.visitors.BigIntegerVisitor}.
+	 */
+	void visitBigInteger(BigInteger value);
+
+	/**
+	 * Visit a {@link BigDecimal} as a bare numeric token. Visitors that produce a
+	 * textual representation may choose to quote it as a string by delegating to
+	 * {@link #visitString(CharSequence)}, typically via a filter built from a
+	 * {@link com.bigcloud.djomo.api.visitors.BigDecimalVisitor}.
+	 */
+	void visitBigDecimal(BigDecimal value);
 
 	void visitUUID(UUID value);
 

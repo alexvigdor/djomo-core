@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.filter.visitors;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -77,6 +79,14 @@ public class BlackHoleVisitor implements VisitorFilter{
 
 	@Override
 	public void visitString(CharSequence value) {
+	}
+
+	@Override
+	public void visitBigInteger(BigInteger value) {
+	}
+
+	@Override
+	public void visitBigDecimal(BigDecimal value) {
 	}
 
 	@Override

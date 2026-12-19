@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.base;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -139,6 +141,16 @@ public class BaseVisitorFilter implements VisitorFilter, Cloneable {
 	@Override
 	public void visitString(CharSequence value) {
 		visitor.visitString(value);
+	}
+
+	@Override
+	public void visitBigInteger(BigInteger value) {
+		visitor.visitBigInteger(value);
+	}
+
+	@Override
+	public void visitBigDecimal(BigDecimal value) {
+		visitor.visitBigDecimal(value);
 	}
 
 	public BaseVisitorFilter and(BaseVisitorFilter... next) {

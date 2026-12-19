@@ -69,7 +69,7 @@ public class SimpleModelFactory extends BaseModelFactory {
 				return new BigDecimalModel(BigDecimal.class, context);
 			}
 			if(rawType == BigInteger.class) {
-				return magicString(BigInteger.class, context, null, String.class);
+				return new BigIntegerModel(BigInteger.class, context);
 			}
 		}
 		else if(Boolean.class.isAssignableFrom(rawType)) {

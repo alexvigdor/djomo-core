@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.base;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -140,6 +142,16 @@ public class BaseParserFilter implements ParserFilter, Cloneable {
 	@Override
 	public CharSequence parseString() {
 		return parser.parseString();
+	}
+
+	@Override
+	public BigInteger parseBigInteger() {
+		return parser.parseBigInteger();
+	}
+
+	@Override
+	public BigDecimal parseBigDecimal() {
+		return parser.parseBigDecimal();
 	}
 
 	@Override

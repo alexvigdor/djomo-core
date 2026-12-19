@@ -23,7 +23,6 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
-import com.bigcloud.djomo.internal.CharArraySequence;
 
 public class BigDecimalModel extends BaseModel<BigDecimal> {
 
@@ -33,16 +32,12 @@ public class BigDecimalModel extends BaseModel<BigDecimal> {
 
 	@Override
 	public BigDecimal parse(Parser parser) {
-		var chars = parser.parseString();
-		if (chars instanceof CharArraySequence cas) {
-			return new BigDecimal(cas.buffer, cas.start, cas.len);
-		}
-		return new BigDecimal(chars.toString());
+		return parser.parseBigDecimal();
 	}
 
 	@Override
 	public void visit(BigDecimal obj, Visitor visitor) {
-		visitor.visitString(obj.toString());
+		visitor.visitBigDecimal(obj);
 	}
 
 	@SuppressWarnings("unchecked")

@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.base;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -183,6 +185,28 @@ public class InstanceParser extends BaseParser implements Parser {
 			return b.booleanValue();
 		}
 		return models.get(Boolean.class).convert(source);
+	}
+
+	@Override
+	public BigInteger parseBigInteger() {
+		if (source instanceof BigInteger bi) {
+			return bi;
+		}
+		if (source == null) {
+			return null;
+		}
+		return models.get(BigInteger.class).convert(source);
+	}
+
+	@Override
+	public BigDecimal parseBigDecimal() {
+		if (source instanceof BigDecimal bd) {
+			return bd;
+		}
+		if (source == null) {
+			return null;
+		}
+		return models.get(BigDecimal.class).convert(source);
 	}
 
 	@Override

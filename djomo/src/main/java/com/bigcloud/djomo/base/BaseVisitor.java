@@ -15,6 +15,7 @@
  *******************************************************************************/
 package com.bigcloud.djomo.base;
 
+
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.Model;
@@ -64,21 +65,10 @@ public abstract class BaseVisitor implements Visitor {
 
 	@Override
 	public void visit(Object o) {
-		if (o instanceof String s) {
-			current.visitString(s);
-		} else if (o instanceof Integer i) {
-			current.visitInt(i.intValue());
-		} else if (o instanceof Double d) {
-			current.visitDouble(d.doubleValue());
-		} else if (o instanceof Boolean b) {
-			current.visitBoolean(b.booleanValue());
-		} else if (o instanceof Long l) {
-			current.visitLong(l.longValue());
-		} else if (o instanceof Float f) {
-			current.visitFloat(f.floatValue());
-		} else if (o == null) {
+		if(o == null) {
 			current.visitNull();
-		} else {
+		}
+		else {
 			current.visit(o, (Model) models.get(o.getClass()));
 		}
 	}

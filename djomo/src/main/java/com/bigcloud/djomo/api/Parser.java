@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.UUID;
 
@@ -51,6 +53,16 @@ public interface Parser {
 	 * </p>
 	 */
 	CharSequence parseString();
+	/**
+	 * Parses a {@link BigInteger} at full precision, from either a quoted string or
+	 * an unquoted numeric token.
+	 */
+	BigInteger parseBigInteger();
+	/**
+	 * Parses a {@link BigDecimal} at full precision, from either a quoted string or
+	 * an unquoted numeric token.
+	 */
+	BigDecimal parseBigDecimal();
 	UUID parseUUID();
 	boolean parseNull();
 	Models models();

@@ -408,6 +408,16 @@ public class FieldTest {
 		}
 
 		@Override
+		public void visitBigInteger(java.math.BigInteger value) {
+			valueVisited = true;
+		}
+
+		@Override
+		public void visitBigDecimal(java.math.BigDecimal value) {
+			valueVisited = true;
+		}
+
+		@Override
 		public Models models() {
 			return models;
 		}
@@ -498,6 +508,18 @@ public class FieldTest {
 		public UUID parseUUID() {
 			parseCalled = true;
 			return (UUID) valueToReturn;
+		}
+
+		@Override
+		public java.math.BigInteger parseBigInteger() {
+			parseCalled = true;
+			return (java.math.BigInteger) valueToReturn;
+		}
+
+		@Override
+		public java.math.BigDecimal parseBigDecimal() {
+			parseCalled = true;
+			return (java.math.BigDecimal) valueToReturn;
 		}
 
 		@Override

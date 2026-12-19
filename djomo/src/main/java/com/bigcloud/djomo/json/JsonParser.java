@@ -17,6 +17,8 @@ package com.bigcloud.djomo.json;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
 import java.util.Arrays;
 import java.util.UUID;
@@ -547,6 +549,113 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	@Override
+	public BigInteger parseBigInteger() {
+		CharSequence token = parseBigNumberToken();
+		if (token == null) {
+			return null;
+		}
+		return new BigInteger(token.toString());
+	}
+
+	@Override
+	public BigDecimal parseBigDecimal() {
+		CharSequence token = parseBigNumberToken();
+		if (token == null) {
+			return null;
+		}
+		if (token instanceof CharArraySequence cas) {
+			return new BigDecimal(cas.buffer, cas.start, cas.len);
+		}
+		return new BigDecimal(token.toString());
+	}
+
+	/**
+	 * Scan the next significant token, which must be either a quoted string or a
+	 * bare numeric token, and return its content as a {@link CharSequence}. Returns
+	 * null for a null token.
+	 */
+	private CharSequence parseBigNumberToken() {
+		final var buf = input;
+		int rp = seekChar(buf, '"');
+		if (rp >= 0) {
+			readPosition = rp;
+			return parseQuotedString(charArraySequence, buf, rp);
+		}
+		char c = (char) -rp;
+		if (c == 'n') {
+			expect(input, readPosition + 1, 'u', 'l', 'l', -1);
+			return null;
+		}
+		if (c == '-' || c == '+' || (c >= '0' && c <= '9')) {
+			return parseBareNumericToken(input);
+		}
+		throw throwUnexpected(c);
+	}
+
+	/**
+	 * Scan a bare numeric token, growing the backing buffer as needed so that
+	 * tokens of arbitrary length are supported. Scanning stops at the first token
+	 * terminator, which is left positioned for the caller to consume.
+	 */
+	private CharArraySequence parseBareNumericToken(final char[] in) {
+		int start = readPosition;
+		int rp = start;
+		int wp = inputLength;
+
+		// Happy path: scan directly in input without copying
+		while (rp < wp) {
+			char c = in[rp];
+			if (c <= ' ' || c == ',' || c == ']' || c == '}' || c == '"' || c == ':') {
+				readPosition = rp;
+				var seq = charArraySequence;
+				seq.start = start;
+				seq.len = rp - start;
+				return seq;
+			}
+			rp++;
+		}
+
+		// Slow path: token crosses a buffer boundary, copy prefix to overflow
+		char[] out = overflow;
+		int len = wp - start;
+		if (len > out.length) {
+			out = growOutput(out, Math.max(len, out.length + (out.length >> 1) + 1), false);
+		}
+		System.arraycopy(in, start, out, 0, len);
+
+		while (true) {
+			if (!refill()) {
+				var seq = new CharArraySequence(out);
+				seq.start = 0;
+				seq.len = len;
+				return seq;
+			}
+			rp = 0;
+			wp = inputLength;
+
+			int avail = wp - rp;
+			int required = len + avail;
+			if (required > out.length) {
+				out = growOutput(out, Math.max(required, out.length + (out.length >> 1) + 1), false);
+			}
+
+			for (int i = 0; i < avail; i++) {
+				char c = in[rp + i];
+				if (c <= ' ' || c == ',' || c == ']' || c == '}' || c == '"' || c == ':') {
+					readPosition = rp + i;
+					var seq = new CharArraySequence(out);
+					seq.start = 0;
+					seq.len = len + i;
+					return seq;
+				}
+				out[len + i] = c;
+			}
+
+			len += avail;
+		}
+	}
+
+	@Override
 	public boolean parseBoolean() {
 		var input = this.input;
 		int rp = seekChar(input, 't');
@@ -668,7 +777,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			return null;
 		}
 		if (c == '-' || ((char) (c - '0')) < 10 || c == 'I' || c == 'N') {
-			return parseNumericString(input);
+			return parseBareNumericToken(input);
 		}
 		throw throwUnexpected(c);
 	}
@@ -690,74 +799,6 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 			}
 		}
 		return parseCharSequence(buf, start, strPos);
-	}
-
-	private CharArraySequence parseNumericString(char[] buf) {
-		int rp = readPosition;
-		int wp = inputLength;
-		// CPD-OFF
-		int ip = rp;
-		// first loop / happy path
-		for (; rp < wp; rp++) {
-			// System.out.println("Parse loop 1 "+rp+" "+String.valueOf((char) buf[rp]));
-			switch (buf[rp]) {
-			case ' ':
-			case '\t':
-			case '\n':
-			case '\r':
-			case '\f':
-			case ',':
-			case ']':
-			case '}':
-				readPosition = rp;
-				var seq = charArraySequence;
-				seq.start = ip;
-				seq.len = rp - ip;
-				return seq;
-			default:
-				break;
-			}
-		}
-		char[] overflowBuf = overflow;
-		int readChars = rp - ip;
-		System.arraycopy(buf, ip, overflowBuf, 0, readChars);
-		boolean finished = false;
-		// buffer reload needed
-		while (!finished && refill()) {
-			rp = 0;
-			wp = inputLength;
-			PARSE_LOOP: for (; rp < wp; rp++) {
-				// System.out.println("Parse loop 2 "+rp+" "+String.valueOf((char) buf[rp]));
-				switch (buf[rp]) {
-				case ' ':
-				case '\t':
-				case '\n':
-				case '\r':
-				case '\f':
-				case ',':
-				case ']':
-				case '}':
-					readPosition = rp;
-					finished = true;
-					break PARSE_LOOP;
-				default:
-					break;
-				}
-			}
-			if (rp > 0) {
-				int newLen = rp + readChars;
-				if (newLen > overflowBuf.length) {
-					throwNumberOutOfRange();
-				}
-				readPosition = rp;
-				System.arraycopy(buf, 0, overflowBuf, readChars, rp);
-				readChars = newLen;
-			}
-		}
-		var seq = new CharArraySequence(overflowBuf);
-		seq.start = 0;
-		seq.len = readChars;
-		return seq;
 	}
 
 	private CharArraySequence parseCharSequence(char[] input, int inStart, int inBreak) {

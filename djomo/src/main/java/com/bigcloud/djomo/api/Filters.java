@@ -17,6 +17,8 @@ package com.bigcloud.djomo.api;
 
 import java.time.temporal.TemporalAccessor;
 
+import com.bigcloud.djomo.api.parsers.BigDecimalParser;
+import com.bigcloud.djomo.api.parsers.BigIntegerParser;
 import com.bigcloud.djomo.api.parsers.BooleanParser;
 import com.bigcloud.djomo.api.parsers.DoubleParser;
 import com.bigcloud.djomo.api.parsers.FloatParser;
@@ -28,6 +30,8 @@ import com.bigcloud.djomo.api.parsers.ObjectParser;
 import com.bigcloud.djomo.api.parsers.StringParser;
 import com.bigcloud.djomo.api.parsers.TemporalParser;
 import com.bigcloud.djomo.api.parsers.UuidParser;
+import com.bigcloud.djomo.api.visitors.BigDecimalVisitor;
+import com.bigcloud.djomo.api.visitors.BigIntegerVisitor;
 import com.bigcloud.djomo.api.visitors.BooleanVisitor;
 import com.bigcloud.djomo.api.visitors.DoubleVisitor;
 import com.bigcloud.djomo.api.visitors.FloatVisitor;
@@ -70,6 +74,14 @@ public interface Filters {
 
 	static VisitorFilter visitString(StringVisitor stringVisitor) {
 		return stringVisitor.newVisitorFilter();
+	}
+
+	static VisitorFilter visitBigInteger(BigIntegerVisitor bigIntegerVisitor) {
+		return bigIntegerVisitor.newVisitorFilter();
+	}
+
+	static VisitorFilter visitBigDecimal(BigDecimalVisitor bigDecimalVisitor) {
+		return bigDecimalVisitor.newVisitorFilter();
 	}
 
 	static VisitorFilter visitList(ListVisitor listVisitor) {
@@ -130,6 +142,14 @@ public interface Filters {
 
 	static ParserFilter parseString(StringParser stringParser) {
 		return stringParser.newParserFilter();
+	}
+
+	static ParserFilter parseBigInteger(BigIntegerParser bigIntegerParser) {
+		return bigIntegerParser.newParserFilter();
+	}
+
+	static ParserFilter parseBigDecimal(BigDecimalParser bigDecimalParser) {
+		return bigDecimalParser.newParserFilter();
 	}
 
 	static ParserFilter parseObject(ObjectParser<?> objectParser) {
