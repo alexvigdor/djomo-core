@@ -6,11 +6,11 @@ a small, fast and extensible java library for reading and writing JSON and perfo
 
 djomo is a JSON processing library for Java designed according to the Open/Closed principle, to allow the composition of arbitrary parser and serializer features on top of a fast, lean core. 
 
-A pair of interfaces (`Parser`, `Visitor`) represent all the operations involved in parsing and serializing objects, and corresponding filter interfaces (`ParserFilter`, `VisitorFilter`) allow you to implement filters that can intercept each step of parsing or serializing. A `Filters` helper class makes it easy to create specialized filters using functional interfaces like `IntVisitor` and `IntParser`. A matching pair of annotations (`@Parse`, `@Visit`) allow declarative use of any filter with dependency injection and filter scoping based on path and type.
+A pair of interfaces (`Parser`, `Visitor`) represent all the operations involved in parsing and serializing objects, and corresponding filter interfaces (`ParserFilter`, `VisitorFilter`) allow you to implement filters that can intercept each step of parsing or serializing. A `Filters` helper interface makes it easy to create specialized filters using functional interfaces like `IntVisitor` and `IntParser`. A matching pair of annotations (`@Parse`, `@Visit`) allow declarative use of any filter with dependency injection and filter scoping based on path and type.
 
 Another set of interfaces represent data Models (which might be `ListModel`, `ObjectModel`), and users can apply custom Models for unique data types by developing a `ModelFactory` plugin, or by writing a filter that injects a custom Model into the Parser or Visitor.
 
-Provided filter implementations include limiting the set of fields visited for an object, renaming object fields, excluding null values, checking for circular references, limiting collection sizes, reducing objects to lists of field values, and applying path-based filters to specific locations in a model.  Additional base classes make it simple to write filters to transform one data type to another, to inject computed field values, or to transform a specific field of an object. Filters are applied in a feed-forward and just-in-time fashion, avoiding extra data copies, mutations or the overhead of processing and holding a complete transformed data model in memory.
+Provided filter implementations include limiting the set of fields visited for an object, renaming object fields, excluding null values, limiting nesting depth, limiting collection sizes, reducing objects to lists of field values, and applying path-based filters to specific locations in a model.  Additional base classes make it simple to write filters to transform one data type to another, to inject computed field values, or to transform a specific field of an object. Filters are applied in a feed-forward and just-in-time fashion, avoiding extra data copies, mutations or the overhead of processing and holding a complete transformed data model in memory.
 
 Out of the box, djomo provides Models for many common Java types, including Strings and primitives, arrays, collections (lists and maps), beans, records, builders, java.time objects, Enums and EnumMaps, UUIDs, URIs and URLs, along with more complex types such as java.util.concurrent.atomic.*, Future, Stream, Supplier, and Optional. 
 
@@ -763,6 +763,45 @@ The `path` elements of the `@Visit` and `@Parse` annotations take JSONPath queri
 Everything else in the standard is rejected with a `PathException` when the annotation is processed, so misconfigurations fail fast rather than silently matching nothing: filter selectors (`[?…]`), function expressions, negative indices and slice parameters, and djomo's legacy `**` descendant shorthand are all outside the supported subset.
 
 Two behaviors differ from the legacy djomo path syntax.  First, the standard's descendant segment never selects its input node itself, it only drills down at least one level; to match a node *and* everything below it (the old `x.**` behavior), supply both patterns, e.g. `path = { "$.x", "$.x..*" }`.  Second, the root node itself is selected only by a bare `$` query, so a filter that rewrites the root object (such as `OmitNullFieldVisitor`) should be scoped with `path = "$"` if it should not also apply to nested objects.
+
+#### Configuration: document limits, depth limits, and non-finite numbers
+
+A `JsonConfig` captures the configuration for a Json instance, combining parser-side settings (`JsonParserConfig`) with writer-side settings (`JsonWriterConfig`). Two ready-made presets are provided:
+
+- `JsonConfig.DEFAULT`, used by `new Json()` and `Json.builder()`; limits parsing to 64 million characters and 1000 levels of nesting, and throws an exception if NaN or Infinity values are encountered while writing
+- `JsonConfig.UNBOUNDED`, an unbounded configuration for maximum speed with trusted input and output; no document size or depth limits are enforced, and NaN and Infinity values are written as null
+
+The parser document limit counts characters read; parsing fails if the limit is exceeded, and a limit of `-1` disables it. Nesting depth is enforced by the `LimitDepthParser` and `LimitDepthVisitor` filters, which are included in the default configuration and can also be applied ad-hoc or via annotations like any other filter.
+
+NaN and Infinity floating point values have no standard representation in JSON; the `NanOutputPolicy` writer setting controls how they are serialized:
+
+ - `NAN_THROWS` (default): throws an exception; the strictest option, never silently loses data
+ - `NAN_AS_NULL`: writes `null`, following javascript json serialization
+ - `NAN_AS_STRING`: writes quoted `"NaN"` strings; valid json, but not widely supported by consumers
+ - `NAN_AS_TOKEN`: writes bare `NaN` tokens, commonly supported in java and python toolchains but rejected by strict json parsers
+
+These settings can be configured when building a Json:
+
+```
+Json json = new Json(new JsonConfig(
+		new JsonParserConfig(1024 * 1024, new LimitDepthParser(64)),
+		new JsonWriterConfig(NanOutputPolicy.NAN_AS_NULL, new LimitDepthVisitor(64))));
+
+json = Json.builder()
+		.docLimit(1024 * 1024)
+		.nanOutputPolicy(NanOutputPolicy.NAN_AS_NULL)
+		.build();
+```
+
+Relatedly, parsing values of type `Class` is restricted by default: the default `ClassModel` resolves no class names, so attempting to parse a class name from json fails. Register a `ClassModel` allowlist factory to enable deserialization of specific classes:
+
+```
+Models models = Models.builder()
+		.factory(Class.class, ClassModel.allowing(Widget.class, Gadget.class))
+		.build();
+Json json = new Json(models);
+Class<?> widgetClass = json.fromString("\"com.example.Widget\"", Class.class);
+```
 
 ### djomo JAX-RS Provider
 
