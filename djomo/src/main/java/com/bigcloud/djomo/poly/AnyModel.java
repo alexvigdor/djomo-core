@@ -16,6 +16,7 @@
 package com.bigcloud.djomo.poly;
 
 import java.lang.reflect.Type;
+import java.util.Collections;
 
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
@@ -35,6 +36,16 @@ public class AnyModel extends BaseModel<Object>{
 
 	@Override
 	public void visit(Object obj, Visitor visitor) {
+		if (obj != null && obj.getClass() == Object.class) {
+			// A bare Object instance carries no structure: emit {} for it, the same
+			// representation an empty map gets. Re-dispatching the untyped value
+			// through the visitor instead would resolve java.lang.Object back to
+			// this model and recurse until StackOverflowError. Values with a
+			// concrete runtime type still dispatch through the visitor to their
+			// own model.
+			visitor.visit(Collections.emptyMap(), models.mapModel);
+			return;
+		}
 		visitor.visit(obj);
 	}
 
