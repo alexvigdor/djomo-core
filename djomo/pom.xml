@@ -58,8 +58,59 @@
 							</annotationProcessorPaths>
 						</configuration>
 					</execution>
+					<execution>
+			          <id>compile-java-24</id>
+			          <phase>compile</phase>
+			          <goals>
+			            <goal>compile</goal>
+			          </goals>
+			          <configuration>
+			            <release>24</release>
+			            <compileSourceRoots>
+			              <compileSourceRoot>${project.basedir}/src/main/java24</compileSourceRoot>
+			            </compileSourceRoots>
+			            <outputDirectory>${project.build.outputDirectory}/META-INF/versions/24</outputDirectory>
+			            <compilerArgs>
+			              <!-- Allows src/main/java24 classes to see package-private types in target/classes under JPMS -->
+			              <arg>--patch-module</arg>
+			              <arg>com.bigcloud.djomo=${project.build.outputDirectory}</arg>
+			            </compilerArgs>
+			          </configuration>
+			        </execution>
 				</executions>
 			</plugin>
+			<plugin>
+			  <groupId>org.apache.maven.plugins</groupId>
+			  <artifactId>maven-failsafe-plugin</artifactId>
+			  <version>3.7.0</version>
+			  <configuration>
+			    <includes>
+			      <include>**/*Test.java</include>
+			    </includes>
+			    <!-- Points Failsafe at the packaged MRJAR so META-INF/versions/24 is active -->
+			    <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
+			  </configuration>
+			  <executions>
+			    <execution>
+			      <goals>
+			        <goal>integration-test</goal>
+			        <goal>verify</goal>
+			      </goals>
+			    </execution>
+			  </executions>
+			</plugin>
+			<plugin>
+		      <groupId>org.apache.maven.plugins</groupId>
+		      <artifactId>maven-jar-plugin</artifactId>
+		      <version>3.4.2</version>
+		      <configuration>
+		        <archive>
+		          <manifestEntries>
+		            <Multi-Release>true</Multi-Release>
+		          </manifestEntries>
+		        </archive>
+		      </configuration>
+		    </plugin>
 		</plugins>
 	</build>
 </project>

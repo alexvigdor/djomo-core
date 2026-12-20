@@ -34,6 +34,8 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.error.GetFieldException;
 import com.bigcloud.djomo.error.SetFieldException;
 import com.bigcloud.djomo.object.BeanField;
+import com.bigcloud.djomo.object.FieldAccessor;
+import com.bigcloud.djomo.object.FieldMutator;
 
 public class FieldTest {
 	public static class TypeA {
@@ -88,58 +90,53 @@ public class FieldTest {
 	@DataProvider(name = "beanFieldProvider")
 	public Object[][] provideBeanFields() throws NoSuchMethodException, IllegalAccessException {
 		Models models = new Models();
-		var lookup = MethodHandles.lookup();
 
-		// Create a dummy accessor that returns null/default values
-		var stringAccessor = lookup.unreflect(String.class.getMethod("toString"));
-		var intAccessor = lookup.unreflect(Integer.class.getMethod("intValue"));
-		var longAccessor = lookup.unreflect(Long.class.getMethod("longValue"));
-		var doubleAccessor = lookup.unreflect(Double.class.getMethod("doubleValue"));
-		var floatAccessor = lookup.unreflect(Float.class.getMethod("floatValue"));
-		var booleanAccessor = lookup.unreflect(Boolean.class.getMethod("booleanValue"));
-
-		// Create dummy mutators
-		var voidMutator = MethodHandles.empty(MethodType.methodType(void.class, Object.class, Object.class));
+		FieldAccessor.Obj<Object> objAccessor = Object::toString;
+		FieldAccessor.Int intAccessor = o -> ((Integer) o).intValue();
+		FieldAccessor.Long longAccessor = o -> ((Long) o).longValue();
+		FieldAccessor.Double doubleAccessor = o -> ((Double) o).doubleValue();
+		FieldAccessor.Float floatAccessor = o -> ((Float) o).floatValue();
+		FieldAccessor.Boolean booleanAccessor = o -> ((Boolean) o).booleanValue();
 
 		return new Object[][] {
 				{
-						new BeanField.StringField(stringAccessor, voidMutator, "stringField",
+						new BeanField.StringField(objAccessor, FieldMutator.NOOP_OBJ, "stringField",
 								models.get(String.class))
 				},
 				{
-						new BeanField.IntField(intAccessor, voidMutator, "intField",
+						new BeanField.IntField(intAccessor, FieldMutator.NOOP_INT, "intField",
 								models.get(int.class))
 				},
 				{
-						new BeanField.LongField(longAccessor, voidMutator, "longField",
+						new BeanField.LongField(longAccessor, FieldMutator.NOOP_LONG, "longField",
 								models.get(long.class))
 				},
 				{
-						new BeanField.DoubleField(doubleAccessor, voidMutator, "doubleField",
+						new BeanField.DoubleField(doubleAccessor, FieldMutator.NOOP_DOUBLE, "doubleField",
 								models.get(double.class))
 				},
 				{
-						new BeanField.FloatField(floatAccessor, voidMutator, "floatField",
+						new BeanField.FloatField(floatAccessor, FieldMutator.NOOP_FLOAT, "floatField",
 								models.get(float.class))
 				},
 				{
-						new BeanField.BooleanField(booleanAccessor, voidMutator, "booleanField",
+						new BeanField.BooleanField(booleanAccessor, FieldMutator.NOOP_BOOLEAN, "booleanField",
 								models.get(boolean.class))
 				},
 				{
-						new BeanField.TemporalField(stringAccessor, voidMutator, "temporalField",
+						new BeanField.TemporalField(objAccessor, FieldMutator.NOOP_OBJ, "temporalField",
 								models.get(LocalDate.class))
 				},
 				{
-						new BeanField.UUIDField(stringAccessor, voidMutator, "uuidField",
+						new BeanField.UUIDField(objAccessor, FieldMutator.NOOP_OBJ, "uuidField",
 								models.get(UUID.class))
 				},
 				{
-						new BeanField.ObjectField(stringAccessor, voidMutator, "objectField",
+						new BeanField.ObjectField(objAccessor, FieldMutator.NOOP_OBJ, "objectField",
 								(com.bigcloud.djomo.api.ObjectModel<?>) models.get(TypeA.class))
 				},
 				{
-						new BeanField.ListField(stringAccessor, voidMutator, "listField",
+						new BeanField.ListField(objAccessor, FieldMutator.NOOP_OBJ, "listField",
 								(com.bigcloud.djomo.api.ListModel<?>) models.get(java.util.List.class))
 				},
 		};
@@ -179,77 +176,81 @@ public class FieldTest {
 	@DataProvider(name = "beanFieldOperationsProvider")
 	public Object[][] provideBeanFieldsForOperations() throws NoSuchMethodException, IllegalAccessException {
 		Models models = new Models();
-		var lookup = MethodHandles.lookup();
 
-		// Accessors and mutators for each type
-		var stringAccessor = lookup.unreflect(String.class.getMethod("toString"));
-		var intAccessor = lookup.unreflect(Integer.class.getMethod("intValue"));
-		var longAccessor = lookup.unreflect(Long.class.getMethod("longValue"));
-		var doubleAccessor = lookup.unreflect(Double.class.getMethod("doubleValue"));
-		var floatAccessor = lookup.unreflect(Float.class.getMethod("floatValue"));
-		var booleanAccessor = lookup.unreflect(Boolean.class.getMethod("booleanValue"));
+		// Accessors and mutators that throw ClassCastException on TestContainer
+		FieldAccessor.Obj<Object> objAccessor = o -> (String) o;
+		FieldAccessor.Int intAccessor = o -> ((Integer) o).intValue();
+		FieldAccessor.Long longAccessor = o -> ((Long) o).longValue();
+		FieldAccessor.Double doubleAccessor = o -> ((Double) o).doubleValue();
+		FieldAccessor.Float floatAccessor = o -> ((Float) o).floatValue();
+		FieldAccessor.Boolean booleanAccessor = o -> ((Boolean) o).booleanValue();
 
-		var voidMutator = MethodHandles.empty(MethodType.methodType(void.class, Object.class, Object.class));
+		FieldMutator.Obj<Object> objMutator = (o, v) -> { String s = (String) o; };
+		FieldMutator.Int intMutator = (o, v) -> { int i = ((Integer) o).intValue(); };
+		FieldMutator.Long longMutator = (o, v) -> { long l = ((Long) o).longValue(); };
+		FieldMutator.Double doubleMutator = (o, v) -> { double d = ((Double) o).doubleValue(); };
+		FieldMutator.Float floatMutator = (o, v) -> { float f = ((Float) o).floatValue(); };
+		FieldMutator.Boolean booleanMutator = (o, v) -> { boolean b = ((Boolean) o).booleanValue(); };
 
 		return new Object[][] {
 				// StringField: String value
 				{
-						new BeanField.StringField(stringAccessor, voidMutator, "stringField",
+						new BeanField.StringField(objAccessor, objMutator, "stringField",
 								models.get(String.class)),
 						"testString", "newValue"
 				},
 				// IntField: Integer value
 				{
-						new BeanField.IntField(intAccessor, voidMutator, "intField",
+						new BeanField.IntField(intAccessor, intMutator, "intField",
 								models.get(int.class)),
 						42, 99
 				},
 				// LongField: Long value
 				{
-						new BeanField.LongField(longAccessor, voidMutator, "longField",
+						new BeanField.LongField(longAccessor, longMutator, "longField",
 								models.get(long.class)),
 						100L, 200L
 				},
 				// DoubleField: Double value
 				{
-						new BeanField.DoubleField(doubleAccessor, voidMutator, "doubleField",
+						new BeanField.DoubleField(doubleAccessor, doubleMutator, "doubleField",
 								models.get(double.class)),
 						3.14, 2.71
 				},
 				// FloatField: Float value
 				{
-						new BeanField.FloatField(floatAccessor, voidMutator, "floatField",
+						new BeanField.FloatField(floatAccessor, floatMutator, "floatField",
 								models.get(float.class)),
 						1.5f, 2.5f
 				},
 				// BooleanField: Boolean value
 				{
-						new BeanField.BooleanField(booleanAccessor, voidMutator, "booleanField",
+						new BeanField.BooleanField(booleanAccessor, booleanMutator, "booleanField",
 								models.get(boolean.class)),
 						true, false
 				},
 				// TemporalField: LocalDate value
 				{
-						new BeanField.TemporalField(stringAccessor, voidMutator, "temporalField",
+						new BeanField.TemporalField(objAccessor, objMutator, "temporalField",
 								models.get(LocalDate.class)),
 						LocalDate.of(2023, 6, 15), LocalDate.of(2024, 12, 25)
 				},
 				// UUIDField: UUID value
 				{
-						new BeanField.UUIDField(stringAccessor, voidMutator, "uuidField",
+						new BeanField.UUIDField(objAccessor, objMutator, "uuidField",
 								models.get(UUID.class)),
 						UUID.fromString("550e8400-e29b-41d4-a716-446655440000"),
 						UUID.fromString("f47ac10b-58cc-4372-a567-0e02b2c3d479")
 				},
 				// ObjectField: Object value (TypeA instance)
 				{
-						new BeanField.ObjectField(stringAccessor, voidMutator, "objectField",
+						new BeanField.ObjectField(objAccessor, objMutator, "objectField",
 								(com.bigcloud.djomo.api.ObjectModel<?>) models.get(TypeA.class)),
 						new TypeA(), new TypeA()
 				},
 				// ListField: List value
 				{
-						new BeanField.ListField(stringAccessor, voidMutator, "listField",
+						new BeanField.ListField(objAccessor, objMutator, "listField",
 								(com.bigcloud.djomo.api.ListModel<?>) models.get(java.util.List.class)),
 						java.util.List.of(1, 2, 3), java.util.List.of(4, 5, 6)
 				},

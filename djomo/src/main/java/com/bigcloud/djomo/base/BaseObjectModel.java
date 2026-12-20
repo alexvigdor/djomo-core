@@ -177,7 +177,7 @@ public abstract class BaseObjectModel<T> extends BaseComplexModel<T> implements 
 	protected <CLASS_TYPE> void accessor(MethodHandles.Lookup lookup, ModelContext context, BeanField.Builder fieldDef,
 			Method method, Map<String, Type> typeArgs) throws IllegalAccessException {
 		Type ft = fixGenericType(method.getGenericReturnType(), typeArgs);
-		fieldDef.accessor(lookup.unreflect(method));
+		fieldDef.accessor(lookup, method);
 		fieldDef.model((Model) context.get(ft));
 	}
 
@@ -185,15 +185,15 @@ public abstract class BaseObjectModel<T> extends BaseComplexModel<T> implements 
 			BeanField.Builder fieldDef, java.lang.reflect.Field field, Map<String, Type> typeArgs)
 			throws IllegalAccessException {
 		Type ft = fixGenericType(field.getGenericType(), typeArgs);
-		fieldDef.accessor(lookup.unreflectGetter(field));
-		fieldDef.mutator(lookup.unreflectSetter(field));
+		fieldDef.accessor(lookup, field);
+		fieldDef.mutator(lookup, field);
 		fieldDef.model((Model) context.get(ft));
 	}
 
 	protected <CLASS_TYPE> void mutator(MethodHandles.Lookup lookup, ModelContext context, BeanField.Builder fieldDef,
 			Method method, Map<String, Type> typeArgs) throws IllegalAccessException {
 		Type ft = fixGenericType(method.getGenericParameterTypes()[0], typeArgs);
-		fieldDef.mutator(lookup.unreflect(method));
+		fieldDef.mutator(lookup, method);
 		fieldDef.model((Model) context.get(ft));
 	}
 
