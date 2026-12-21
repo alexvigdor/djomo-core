@@ -79,9 +79,8 @@ public class RecordModel<T>
 			if (ac.trySetAccessible()) {
 				accessor(lookup, context, fieldBuilder, ac, typeArgs);
 			}
-			// our mutator is an array accessor prebound to the right index
-			mutator(lookup, context, fieldBuilder,
-					MethodHandles.insertArguments(MethodHandles.arrayElementSetter(Object[].class), 1, i),
+			// the mutator writes this component into a maker object
+			mutator(lookup, context, fieldBuilder, componentSetter(i),
 					rc.getGenericType(), typeArgs);
 		}
 		return fields.entrySet().stream()
@@ -98,6 +97,17 @@ public class RecordModel<T>
 	@Override
 	public T make(Object maker) {
 		return create((Object[]) maker);
+	}
+
+	/**
+	 * The MethodHandle of the mutator that writes record component {@code index}
+	 * into the maker object created by {@link #maker()}. The default
+	 * implementation writes into an {@code Object[]} maker; the JDK 24+ generated
+	 * model subclasses override this to write into strongly typed maker fields
+	 * instead.
+	 */
+	protected MethodHandle componentSetter(int index) {
+		return MethodHandles.insertArguments(MethodHandles.arrayElementSetter(Object[].class), 1, index);
 	}
 
 }

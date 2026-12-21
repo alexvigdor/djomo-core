@@ -15,6 +15,7 @@
  *******************************************************************************/
 package com.bigcloud.djomo.object;
 
+import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -43,9 +44,8 @@ public class ObjectModelFactory extends BaseModelFactory {
 				model = new MapModel<>(type, context,
 						constructor == null ? null : lookup.unreflectConstructor(constructor));
 			} else if (rawType.isRecord()) {
-
-				model = new RecordModel<>(type, context,
-						lookup.unreflectConstructor(rawType.getDeclaredConstructors()[0]));
+				MethodHandle constructorHandle = lookup.unreflectConstructor(rawType.getDeclaredConstructors()[0]);
+				model = optimize(new RecordModel<>(type, context, constructorHandle), type, context);
 			} else {
 				Method[] methods = rawType.getMethods();
 				Method builderMethod = null;
@@ -78,16 +78,28 @@ public class ObjectModelFactory extends BaseModelFactory {
 					}
 				}
 				if (buildMethod != null && builderMethod != null) {
-					model = new BuilderModel<>(type, context, lookup.unreflect(builderMethod),
-							lookup.unreflect(buildMethod));
+					MethodHandle builderHandle = lookup.unreflect(builderMethod);
+					MethodHandle buildHandle = lookup.unreflect(buildMethod);
+					model = optimize(new BuilderModel<>(type, context, builderHandle, buildHandle), type, context);
 				} else {
-					model = new BeanModel<>(type, context,
-							constructor == null ? null : lookup.unreflectConstructor(constructor));
+					MethodHandle constructorHandle = constructor == null ? null : lookup.unreflectConstructor(constructor);
+					model = optimize(new BeanModel<>(type, context, constructorHandle), type, context);
 				}
 			}
 			return EmbeddedObjectModel.processEmbedModels(model, type, context);
 		} catch (IllegalAccessException e1) {
 			throw new RuntimeException(e1);
+		}
+	}
+
+	private ObjectModel<?> optimize(ObjectModel<?> model, Type type, ModelContext context) {
+		try {
+			ObjectModel<?> generated = ObjectModelGenerator.tryGenerate(model, type, context);
+			return generated == null ? model : generated;
+		} catch (Throwable t) {
+			// A generation failure must never prevent model creation: fall back
+			// to the literal model.
+			return model;
 		}
 	}
 

@@ -281,7 +281,6 @@ final class FieldGenerator {
 					MethodType.methodType(void.class, String.class, Model.class, Annotation[].class))
 					.invoke(name, model, annotations);
 		} catch (Throwable ignored) {
-			ignored.printStackTrace();
 			// Fall back cleanly on un-opened JPMS modules or non-accessible types
 			return null;
 		}

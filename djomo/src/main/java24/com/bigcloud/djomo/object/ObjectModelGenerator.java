@@ -1,0 +1,947 @@
+/*******************************************************************************
+ * Copyright 2026 Alex Vigdor
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://apache.org
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *******************************************************************************/
+package com.bigcloud.djomo.object;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.Label;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.SwitchCase;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.bigcloud.djomo.api.Field;
+import com.bigcloud.djomo.api.ModelContext;
+import com.bigcloud.djomo.api.ObjectModel;
+import com.bigcloud.djomo.base.BaseObjectModel;
+import com.bigcloud.djomo.internal.CharSequenceLookup;
+
+/**
+ * JDK 24+ implementation of {@link ObjectModelGenerator}: generates hidden
+ * subclasses of BeanModel, RecordModel and BuilderModel with literal knowledge
+ * of the field names, field creation and instance construction encoded into
+ * the bytecode, using the JEP 416 class-file API.
+ *
+ * @author Alex Vigdor
+ */
+final class ObjectModelGenerator {
+	private ObjectModelGenerator() {
+	}
+
+	/**
+	 * Lightweight interface implemented by generated record maker classes so
+	 * generated RecordModel subclasses can invoke {@code make()} directly via
+	 * {@code invokeinterface} without MethodHandle indirection.
+	 */
+	@FunctionalInterface
+	interface RecordMaker {
+		Object make();
+	}
+
+	private static final boolean IN_NATIVE_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
+	private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
+
+	private static final ClassDesc CD_CHAR_SEQUENCE = ClassDesc.of("java.lang.CharSequence");
+	private static final ClassDesc CD_CHAR_ARRAY_SEQUENCE = ClassDesc.of("com.bigcloud.djomo.internal.CharArraySequence");
+	private static final ClassDesc CD_CHAR_ARRAY = ClassDesc.ofDescriptor("[C");
+	private static final ClassDesc CD_FIELD = ClassDesc.of("com.bigcloud.djomo.api.Field");
+	private static final ClassDesc CD_FIELD_ARRAY = CD_FIELD.arrayType();
+	private static final ClassDesc CD_BASE_OBJECT_MODEL = ClassDesc.of("com.bigcloud.djomo.base.BaseObjectModel");
+	private static final ClassDesc CD_BASE_MODEL = ClassDesc.of("com.bigcloud.djomo.base.BaseModel");
+	private static final ClassDesc CD_CLASS = ClassDesc.of("java.lang.Class");
+	private static final ClassDesc CD_OBJECT_ARRAY = ClassDesc.ofDescriptor("[Ljava/lang/Object;");
+	private static final ClassDesc CD_METHOD_HANDLE = ClassDesc.of("java.lang.invoke.MethodHandle");
+	private static final ClassDesc CD_METHOD_HANDLE_ARRAY = CD_METHOD_HANDLE.arrayType();
+	private static final ClassDesc CD_RECORD_MODEL = ClassDesc.of("com.bigcloud.djomo.object.RecordModel");
+	private static final ClassDesc CD_RECORD_MAKER = ClassDesc.of("com.bigcloud.djomo.object.ObjectModelGenerator$RecordMaker");
+	private static final ClassDesc CD_OBJECT_MODEL_GENERATOR = ClassDesc.of("com.bigcloud.djomo.object.ObjectModelGenerator");
+	private static final ClassDesc CD_NPE = ClassDesc.of("java.lang.NullPointerException");
+	private static final ClassDesc CD_SUPPLIER = ClassDesc.of("java.util.function.Supplier");
+
+	private static final String MAKER_FACTORY_FIELD = "djomoMakerFactory";
+
+	private static final MethodTypeDesc MTD_SUPPLIER_GET = MethodTypeDesc.of(ConstantDescs.CD_Object);
+	private static final MethodTypeDesc MTD_GET_FIELD = MethodTypeDesc.of(CD_FIELD, CD_CHAR_SEQUENCE);
+	private static final MethodTypeDesc MTD_LENGTH = MethodTypeDesc.of(ConstantDescs.CD_int);
+	private static final MethodTypeDesc MTD_CHAR_AT = MethodTypeDesc.of(ConstantDescs.CD_char, ConstantDescs.CD_int);
+	private static final MethodTypeDesc MTD_MAKER = MethodTypeDesc.of(ConstantDescs.CD_Object);
+	private static final MethodTypeDesc MTD_MAKE = MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object);
+	private static final MethodTypeDesc MTD_VOID_INIT = MethodTypeDesc.of(ConstantDescs.CD_void);
+	private static final MethodTypeDesc MTD_COMPONENT_SETTER = MethodTypeDesc.of(CD_METHOD_HANDLE, ConstantDescs.CD_int);
+	private static final MethodTypeDesc MTD_GET_TYPE = MethodTypeDesc.of(CD_CLASS);
+	private static final MethodTypeDesc MTD_COMPONENT_SETTERS = MethodTypeDesc.of(CD_METHOD_HANDLE_ARRAY, CD_CLASS);
+	private static final MethodTypeDesc MTD_MAKER_FACTORY = MethodTypeDesc.of(CD_SUPPLIER, CD_CLASS);
+	private static final MethodTypeDesc MTD_COLLECT_FIELDS = MethodTypeDesc.of(CD_FIELD_ARRAY, CD_BASE_OBJECT_MODEL);
+
+	private static final Map<Class<?>, Class<?>> PRIMITIVE_WRAPPER = Map.of(
+			int.class, Integer.class,
+			long.class, Long.class,
+			double.class, Double.class,
+			float.class, Float.class,
+			boolean.class, Boolean.class,
+			char.class, Character.class,
+			byte.class, Byte.class,
+			short.class, Short.class);
+
+	private static final String FIELDS_FIELD = "djomoFields";
+	private static final MethodHandle[] EMPTY_SETTERS = new MethodHandle[0];
+
+	private static final class RecordMakerInfo {
+		final java.util.function.Supplier<RecordMaker> makerFactory;
+		final MethodHandle[] setters; // (maker, value) -> void
+
+		RecordMakerInfo(java.util.function.Supplier<RecordMaker> makerFactory, MethodHandle[] setters) {
+			this.makerFactory = makerFactory;
+			this.setters = setters;
+		}
+	}
+
+	private static final ConcurrentHashMap<Class<?>, RecordMakerInfo> RECORD_MAKERS = new ConcurrentHashMap<>();
+
+	/**
+	 * Returns the strongly typed field mutators for a record type, or an empty
+	 * array when no typed maker exists for it. Called from generated
+	 * {@code componentSetter} overrides during parent constructor execution.
+	 */
+	static MethodHandle[] componentSetters(Class<?> recordType) {
+		RecordMakerInfo info = recordType == null ? null : RECORD_MAKERS.get(recordType);
+		return info == null ? EMPTY_SETTERS : info.setters;
+	}
+
+	/**
+	 * Returns the record maker factory for a record type, or null when no typed
+	 * maker exists. Called from generated model constructors to initialize the
+	 * final djomoMakerFactory field once per model instance.
+	 */
+	static java.util.function.Supplier<RecordMaker> makerFactory(Class<?> recordType) {
+		RecordMakerInfo info = recordType == null ? null : RECORD_MAKERS.get(recordType);
+		return info == null ? null : info.makerFactory;
+	}
+
+	/**
+	 * Builds the field array in canonical order of the original source keys
+	 * (length ascending, lexicographic within each length), matching the
+	 * decision-tree indexes baked into the generated getField. Built from the
+	 * lookup's read-only snapshot of the source entries: no trie traversal
+	 * and no intermediate map.
+	 */
+	static Field[] collectFields(BaseObjectModel<?> model) {
+		Map<CharSequence, Field> entries = model.fieldLookup().originalEntries();
+		List<String> names = new ArrayList<>(entries.size());
+		for (CharSequence key : entries.keySet()) {
+			names.add(key.toString());
+		}
+		List<String> order = canonicalOrder(names);
+		Field[] fields = new Field[order.size()];
+		for (int i = 0; i < fields.length; i++) {
+			fields[i] = entries.get(order.get(i));
+		}
+		return fields;
+	}
+
+	private static List<String> canonicalOrder(java.util.Collection<String> names) {
+		TreeMap<Integer, List<String>> byLength = new TreeMap<>();
+		for (String name : names) {
+			byLength.computeIfAbsent(name.length(), l -> new ArrayList<>()).add(name);
+		}
+		List<String> sorted = new ArrayList<>(names.size());
+		for (List<String> group : byLength.values()) {
+			group.sort(null);
+			sorted.addAll(group);
+		}
+		return sorted;
+	}
+
+	static ObjectModel<?> tryGenerate(ObjectModel<?> literalModel, Type type, ModelContext context) {
+		if (IN_NATIVE_IMAGE) {
+			return null;
+		}
+		try {
+			return doGenerate(literalModel, type, context);
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static ObjectModel<?> doGenerate(ObjectModel<?> literalModel, Type type, ModelContext context)
+			throws Throwable {
+		if (!(literalModel instanceof BaseObjectModel<?> base)) {
+			return null;
+		}
+		Map<CharSequence, Field> entries = base.fieldLookup().originalEntries();
+		if (entries.isEmpty()) {
+			return null;
+		}
+
+		// Each entry carries the original (unescaped) source key and its
+		// Field, so both key forms come from one structure: the normalized
+		// tree matches escape-expansion forms (so escaped-text queries hit)
+		// and the source-key tree matches the raw forms (so raw queries hit).
+		// Field indexes are positions in the canonical order of the raw source
+		// keys - the same order the generated constructor builds the fields
+		// array in - resolved here positionally, with no correlation between
+		// escaped and original keys.
+		List<String> rawNames = new ArrayList<>(entries.size());
+		for (CharSequence key : entries.keySet()) {
+			rawNames.add(key.toString());
+		}
+		List<String> order = canonicalOrder(rawNames);
+		Map<String, Integer> nameIndex = new HashMap<>(order.size() * 2);
+		for (int i = 0; i < order.size(); i++) {
+			nameIndex.put(order.get(i), i);
+		}
+
+		TreeMap<Integer, List<String>> byLength = new TreeMap<>();
+		TreeMap<Integer, List<String>> origByLength = new TreeMap<>();
+		for (Map.Entry<CharSequence, Field> entry : entries.entrySet()) {
+			String raw = entry.getKey().toString();
+			if (hasHighChar(raw)) {
+				String normalized = new String(CharSequenceLookup.normalize(raw));
+				nameIndex.put(normalized, nameIndex.get(raw));
+				origByLength.computeIfAbsent(raw.length(), l -> new ArrayList<>()).add(raw);
+				byLength.computeIfAbsent(normalized.length(), l -> new ArrayList<>()).add(normalized);
+			} else {
+				byLength.computeIfAbsent(raw.length(), l -> new ArrayList<>()).add(raw);
+			}
+		}
+		List<String[]> groups = new ArrayList<>();
+		for (List<String> group : byLength.values()) {
+			group.sort(null);
+			groups.add(group.toArray(new String[0]));
+		}
+		List<String[]> origGroups = new ArrayList<>();
+		for (List<String> group : origByLength.values()) {
+			group.sort(null);
+			origGroups.add(group.toArray(new String[0]));
+		}
+
+		Class<?> parent = literalModel.getClass();
+		Class<?> rawType = base.getType();
+
+		Object[] parentArgs;
+		boolean emitBeanMaker = false;
+		Method builderStaticMethod = null;
+		Method builderBuildMethod = null;
+		Class<?> builderClass = null;
+		RecordMakerInfo recordMaker = null;
+
+		if (literalModel instanceof RecordModel<?> recordModel) {
+			parentArgs = new Object[] { type, context, recordModel.constructor };
+			recordMaker = recordMakerInfo(recordModel);
+		} else if (literalModel instanceof BuilderModel builderModel) {
+			parentArgs = new Object[] { type, context, builderModel.builderMethod, builderModel.buildMethod };
+			if (rawType != null) {
+				outer: for (Method method : rawType.getMethods()) {
+					if (!Modifier.isStatic(method.getModifiers()) || !Modifier.isPublic(method.getModifiers())
+							|| method.getParameterCount() != 0) {
+						continue;
+					}
+					String name = method.getName();
+					if (!name.contains("builder") && !name.contains("Builder")) {
+						continue;
+					}
+					Class<?> bc = method.getReturnType();
+					if (!Modifier.isPublic(bc.getModifiers())) {
+						continue;
+					}
+					try {
+						Method bm = bc.getMethod("build");
+						if (Modifier.isPublic(bm.getModifiers()) && bm.getParameterCount() == 0
+								&& bm.getReturnType().equals(rawType)) {
+							builderStaticMethod = method;
+							builderBuildMethod = bm;
+							builderClass = bc;
+							break outer;
+						}
+					} catch (NoSuchMethodException e) {
+						// not a builder factory for this method
+					}
+				}
+			}
+		} else if (literalModel instanceof BeanModel) {
+			MethodHandle beanConstructor = null;
+			if (rawType != null && !Modifier.isAbstract(rawType.getModifiers())) {
+				try {
+					Constructor<?> beanCtor = rawType.getConstructor();
+					if (beanCtor != null) {
+						beanConstructor = LOOKUP.unreflectConstructor(beanCtor);
+					}
+				} catch (NoSuchMethodException e) {
+					// no public no-arg constructor
+				}
+			}
+			parentArgs = new Object[] { type, context, beanConstructor };
+			emitBeanMaker = beanConstructor != null;
+		} else {
+			return null;
+		}
+
+		Constructor<?> parentCtor = findParentConstructor(parent, parentArgs);
+		if (parentCtor == null) {
+			return null;
+		}
+		Class<?>[] paramTypes = parentCtor.getParameterTypes();
+		ClassDesc[] ctorParamDescs = Arrays.stream(paramTypes)
+				.map(t -> t.describeConstable().orElseThrow())
+				.toArray(ClassDesc[]::new);
+		ClassDesc parentDesc = parent.describeConstable().orElseThrow();
+		MethodTypeDesc superCtorMtd = MethodTypeDesc.of(ConstantDescs.CD_void, ctorParamDescs);
+		MethodType generatedCtorType = MethodType.methodType(void.class, paramTypes);
+
+		String genName = "com.bigcloud.djomo.object.DjomoModel_" + sanitize(simpleNameOf(type));
+		ClassDesc genDesc = ClassDesc.of(genName);
+		final RecordMakerInfo finalRecordMaker = recordMaker;
+		final boolean beanMaker = emitBeanMaker;
+		final List<String[]> finalOrigGroups = origGroups;
+		final Method builderStatic = builderStaticMethod;
+		final Method builderBuild = builderBuildMethod;
+		final ClassDesc builderClassDesc = builderClass == null ? null
+				: builderClass.describeConstable().orElseThrow();
+
+		byte[] bytes = ClassFile.of().build(genDesc, cb -> {
+			cb.withSuperclass(parentDesc);
+			cb.withField(FIELDS_FIELD, CD_FIELD_ARRAY, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+
+			// Constructor
+			cb.withMethodBody(ConstantDescs.INIT_NAME, superCtorMtd, ClassFile.ACC_PUBLIC, cob -> {
+				cob.aload(0);
+				for (int i = 1; i <= paramTypes.length; i++) {
+					cob.aload(i);
+				}
+				cob.invokespecial(parentDesc, ConstantDescs.INIT_NAME, superCtorMtd);
+				cob.aload(0);
+				cob.aload(0);
+				cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "collectFields", MTD_COLLECT_FIELDS);
+				cob.putfield(genDesc, FIELDS_FIELD, CD_FIELD_ARRAY);
+				if (finalRecordMaker != null) {
+					cob.aload(0);
+					cob.aload(0);
+					cob.invokevirtual(CD_BASE_MODEL, "getType", MTD_GET_TYPE);
+					cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "makerFactory", MTD_MAKER_FACTORY);
+					cob.putfield(genDesc, MAKER_FACTORY_FIELD, CD_SUPPLIER);
+				}
+				cob.return_();
+			});
+
+			// getField(CharSequence)
+			cb.withMethodBody("getField", MTD_GET_FIELD, ClassFile.ACC_PUBLIC, cob -> {
+				emitGetField(cob, genDesc, groups, nameIndex, finalOrigGroups);
+			});
+
+			// Bean maker(): construct directly
+			if (beanMaker) {
+				ClassDesc beanDesc = rawType.describeConstable().orElseThrow();
+				cb.withMethodBody("maker", MTD_MAKER, ClassFile.ACC_PUBLIC, cob -> {
+					cob.new_(beanDesc);
+					cob.dup();
+					cob.invokespecial(beanDesc, ConstantDescs.INIT_NAME, MTD_VOID_INIT);
+					cob.areturn();
+				});
+			}
+
+			// Builder maker()/make(): direct static and virtual calls
+			if (builderStatic != null && builderBuild != null) {
+				ClassDesc rawDesc = rawType.describeConstable().orElseThrow();
+				MethodTypeDesc builderFactoryDesc = MethodTypeDesc.of(builderClassDesc);
+				MethodTypeDesc buildDesc = MethodTypeDesc.of(rawDesc);
+				cb.withMethodBody("maker", MTD_MAKER, ClassFile.ACC_PUBLIC, cob -> {
+					cob.invokestatic(rawDesc, builderStatic.getName(), builderFactoryDesc);
+					cob.areturn();
+				});
+				cb.withMethodBody("make", MTD_MAKE, ClassFile.ACC_PUBLIC, cob -> {
+					cob.aload(1);
+					cob.checkcast(builderClassDesc);
+					cob.invokevirtual(builderClassDesc, builderBuild.getName(), buildDesc);
+					cob.areturn();
+				});
+			}
+
+			// Record typed-maker overrides (direct instantiation + interface invoke)
+			if (finalRecordMaker != null) {
+				cb.withField(MAKER_FACTORY_FIELD, CD_SUPPLIER, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+				cb.withMethodBody("maker", MTD_MAKER, ClassFile.ACC_PUBLIC, cob -> {
+					cob.aload(0);
+					cob.getfield(genDesc, MAKER_FACTORY_FIELD, CD_SUPPLIER);
+					cob.invokeinterface(CD_SUPPLIER, "get", MTD_SUPPLIER_GET);
+					cob.areturn();
+				});
+				cb.withMethodBody("make", MTD_MAKE, ClassFile.ACC_PUBLIC, cob -> {
+					Label lFallback = cob.newLabel();
+					cob.aload(1);
+					cob.instanceOf(CD_RECORD_MAKER);
+					cob.branch(Opcode.IFEQ, lFallback);
+					cob.aload(1);
+					cob.checkcast(CD_RECORD_MAKER);
+					cob.invokeinterface(CD_RECORD_MAKER, "make", MTD_MAKER);
+					cob.areturn();
+					cob.labelBinding(lFallback);
+					cob.aload(0);
+					cob.aload(1);
+					cob.invokespecial(CD_RECORD_MODEL, "make", MTD_MAKE);
+					cob.areturn();
+				});
+				cb.withMethodBody("componentSetter", MTD_COMPONENT_SETTER, ClassFile.ACC_PROTECTED, cob -> {
+					cob.aload(0);
+					cob.invokevirtual(CD_BASE_MODEL, "getType", MTD_GET_TYPE);
+					cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "componentSetters", MTD_COMPONENT_SETTERS);
+					cob.iload(1);
+					cob.aaload();
+					cob.areturn();
+				});
+			}
+		});
+
+		MethodHandles.Lookup hidden = LOOKUP.defineHiddenClass(bytes, true);
+		MethodHandle ctor = hidden.findConstructor(hidden.lookupClass(), generatedCtorType);
+		return (ObjectModel<?>) ctor.invokeWithArguments(parentArgs);
+	}
+
+	private static RecordMakerInfo recordMakerInfo(RecordModel<?> recordModel) {
+		MethodHandle constructor = recordModel.constructor;
+		if (constructor == null) {
+			return null;
+		}
+		Class<?> recordType = recordModel.getType();
+		if (recordType == null || !recordType.isRecord() || !Modifier.isPublic(recordType.getModifiers())) {
+			return null;
+		}
+		try {
+			return RECORD_MAKERS.computeIfAbsent(recordType, t -> generateRecordMaker(t, constructor.type()));
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	/**
+	 * Generates the hidden strongly typed maker class for a record type.
+	 * Primitive components are stored as unboxed primitives with a bitmask
+	 * tracking assignment so unset required primitives throw NPE on make(),
+	 * matching the literal Object[] maker behavior without boxing overhead.
+	 */
+	private static RecordMakerInfo generateRecordMaker(Class<?> recordType, MethodType constructorType) {
+		ClassDesc makerDesc = ClassDesc
+				.of("com.bigcloud.djomo.object.DjomoMaker_" + sanitize(recordType.getSimpleName()));
+		ClassDesc recordDesc = recordType.describeConstable().orElseThrow();
+		List<Class<?>> paramTypes = constructorType.parameterList();
+		int count = paramTypes.size();
+
+		List<ClassDesc> paramDescs = new ArrayList<>(count);
+		int[] primitiveIndex = new int[count];
+		int primitiveCount = 0;
+		for (int i = 0; i < count; i++) {
+			Class<?> pt = paramTypes.get(i);
+			paramDescs.add(pt.describeConstable().orElseThrow());
+			if (pt.isPrimitive()) {
+				primitiveIndex[i] = primitiveCount++;
+			} else {
+				primitiveIndex[i] = -1;
+			}
+		}
+
+		final int maskFieldCount = (primitiveCount + 31) / 32;
+		final int totalPrimitives = primitiveCount;
+		MethodTypeDesc ctorMtd = MethodTypeDesc.of(ConstantDescs.CD_void, paramDescs);
+
+		byte[] bytes = ClassFile.of().build(makerDesc, cb -> {
+			cb.withSuperclass(ConstantDescs.CD_Object);
+			cb.withInterfaceSymbols(CD_RECORD_MAKER);
+
+			for (int i = 0; i < count; i++) {
+				cb.withField("f" + i, paramDescs.get(i), ClassFile.ACC_PRIVATE);
+			}
+			for (int m = 0; m < maskFieldCount; m++) {
+				cb.withField("m" + m, ConstantDescs.CD_int, ClassFile.ACC_PRIVATE);
+			}
+
+			cb.withMethodBody(ConstantDescs.INIT_NAME, MTD_VOID_INIT, ClassFile.ACC_PUBLIC, cob -> {
+				cob.aload(0);
+				cob.invokespecial(ConstantDescs.CD_Object, ConstantDescs.INIT_NAME, MTD_VOID_INIT);
+				cob.return_();
+			});
+
+			// public static RecordMaker create(): factory method used to build the
+			// LambdaMetafactory call site. Passing a hidden-class constructor handle
+			// to LambdaMetafactory.metafactory triggers an internal NPE in
+			// InnerClassLambdaMetafactory (JDK 25); a static factory method handle
+			// is accepted.
+			cb.withMethodBody("create", MethodTypeDesc.of(CD_RECORD_MAKER),
+					ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cob -> {
+					cob.new_(makerDesc);
+					cob.dup();
+					cob.invokespecial(makerDesc, ConstantDescs.INIT_NAME, MTD_VOID_INIT);
+					cob.areturn();
+				});
+
+			// public Object make()
+			cb.withMethodBody("make", MTD_MAKER, ClassFile.ACC_PUBLIC, cob -> {
+				if (totalPrimitives > 0) {
+					Label lThrowNpe = cob.newLabel();
+					for (int m = 0; m < maskFieldCount; m++) {
+						int bitsInWord = Math.min(32, totalPrimitives - m * 32);
+						int expectedMask = bitsInWord == 32 ? -1 : ((1 << bitsInWord) - 1);
+						cob.aload(0);
+						cob.getfield(makerDesc, "m" + m, ConstantDescs.CD_int);
+						pushInt(cob, expectedMask);
+						cob.if_icmpne(lThrowNpe);
+					}
+					Label lConstruct = cob.newLabel();
+					cob.goto_(lConstruct);
+
+					cob.labelBinding(lThrowNpe);
+					cob.new_(CD_NPE);
+					cob.dup();
+					cob.invokespecial(CD_NPE, ConstantDescs.INIT_NAME, MTD_VOID_INIT);
+					cob.athrow();
+
+					cob.labelBinding(lConstruct);
+				}
+
+				cob.new_(recordDesc);
+				cob.dup();
+				for (int i = 0; i < count; i++) {
+					cob.aload(0);
+					cob.getfield(makerDesc, "f" + i, paramDescs.get(i));
+				}
+				cob.invokespecial(recordDesc, ConstantDescs.INIT_NAME, ctorMtd);
+				cob.areturn();
+			});
+
+			// static void setI(Object maker, Object value)
+			for (int i = 0; i < count; i++) {
+				final int index = i;
+				final Class<?> ptype = paramTypes.get(i);
+				final int primIdx = primitiveIndex[i];
+				cb.withMethodBody("set" + i,
+						MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_Object),
+						ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC, cob -> {
+							cob.aload(0);
+							cob.checkcast(makerDesc);
+							if (ptype.isPrimitive()) {
+								cob.dup(); // keep maker ref for mask update
+								cob.aload(1);
+								ClassDesc wrapper = PRIMITIVE_WRAPPER.get(ptype).describeConstable().orElseThrow();
+								cob.checkcast(wrapper);
+								cob.invokevirtual(wrapper, unboxMethodName(ptype),
+										MethodTypeDesc.of(paramDescs.get(index)));
+								cob.putfield(makerDesc, "f" + index, paramDescs.get(index));
+
+								int word = primIdx / 32;
+								int bit = 1 << (primIdx % 32);
+								cob.dup();
+								cob.getfield(makerDesc, "m" + word, ConstantDescs.CD_int);
+								pushInt(cob, bit);
+								cob.ior();
+								cob.putfield(makerDesc, "m" + word, ConstantDescs.CD_int);
+							} else {
+								cob.aload(1);
+								cob.checkcast(paramDescs.get(index));
+								cob.putfield(makerDesc, "f" + index, paramDescs.get(index));
+							}
+							cob.return_();
+						});
+			}
+		});
+
+		try {
+			Class<?> makerClass = LOOKUP.defineHiddenClass(bytes, true).lookupClass();
+			MethodHandle factoryHandle = LOOKUP.findStatic(makerClass, "create",
+					MethodType.methodType(RecordMaker.class));
+			java.lang.invoke.CallSite site = java.lang.invoke.LambdaMetafactory.metafactory(
+					LOOKUP,
+					"get",
+					MethodType.methodType(java.util.function.Supplier.class),
+					MethodType.methodType(Object.class),
+					factoryHandle,
+					MethodType.methodType(RecordMaker.class));
+			@SuppressWarnings("unchecked")
+			java.util.function.Supplier<RecordMaker> makerFactory =
+					(java.util.function.Supplier<RecordMaker>) site.getTarget().invokeExact();
+
+			MethodHandle[] setters = new MethodHandle[count];
+			MethodType setterType = MethodType.methodType(void.class, Object.class, Object.class);
+			for (int i = 0; i < count; i++) {
+				setters[i] = LOOKUP.findStatic(makerClass, "set" + i, setterType);
+			}
+			return new RecordMakerInfo(makerFactory, setters);
+		} catch (Throwable e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static String unboxMethodName(Class<?> primitive) {
+		if (primitive == int.class) {
+			return "intValue";
+		}
+		if (primitive == long.class) {
+			return "longValue";
+		}
+		if (primitive == double.class) {
+			return "doubleValue";
+		}
+		if (primitive == float.class) {
+			return "floatValue";
+		}
+		if (primitive == boolean.class) {
+			return "booleanValue";
+		}
+		if (primitive == char.class) {
+			return "charValue";
+		}
+		if (primitive == byte.class) {
+			return "byteValue";
+		}
+		if (primitive == short.class) {
+			return "shortValue";
+		}
+		throw new IllegalArgumentException("Not a primitive: " + primitive);
+	}
+
+	private static Constructor<?> findParentConstructor(Class<?> parent, Object[] args) {
+		for (Constructor<?> ctor : parent.getDeclaredConstructors()) {
+			if (!Modifier.isPublic(ctor.getModifiers())) {
+				continue;
+			}
+			Class<?>[] params = ctor.getParameterTypes();
+			if (params.length != args.length) {
+				continue;
+			}
+			boolean matches = true;
+			for (int i = 0; i < args.length; i++) {
+				if (args[i] == null) {
+					if (params[i].isPrimitive()) {
+						matches = false;
+						break;
+					}
+				} else if (!params[i].isAssignableFrom(args[i].getClass())) {
+					matches = false;
+					break;
+				}
+			}
+			if (matches) {
+				return ctor;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Emits the compiled getField. Local slots:
+	 * 0=this, 1=name, 2=buffer, 3=offset, 4=length, 5=CharArraySequence, 6=scratch char.
+	 * <p>
+	 * When the model has source keys containing characters above 126, a second
+	 * length dispatch and decision tree over the original (unescaped) source keys
+	 * is emitted on each input mode's null path, using the same inlined
+	 * char-by-char comparison logic as the normalized keys. There is no
+	 * pre-scan of the incoming key, no per-candidate method call, and no
+	 * delegation to the literal trie lookup. Both trees resolve their leaves
+	 * through {@code nameIndex}, which carries each field's index under both
+	 * its raw and its escape-expansion form.
+	 */
+	private static void emitGetField(CodeBuilder cob, ClassDesc genDesc, List<String[]> groups,
+			Map<String, Integer> nameIndex, List<String[]> origGroups) {
+		final Label lCharAt = cob.newLabel();
+		final boolean hasOrig = !origGroups.isEmpty();
+
+		cob.aload(1);
+		cob.instanceOf(CD_CHAR_ARRAY_SEQUENCE);
+		cob.branch(Opcode.IFEQ, lCharAt);
+
+		// --- CharArraySequence fast path: direct buffer access ---
+		cob.aload(1);
+		cob.checkcast(CD_CHAR_ARRAY_SEQUENCE);
+		cob.astore(5);
+		cob.aload(5);
+		cob.getfield(CD_CHAR_ARRAY_SEQUENCE, "buffer", CD_CHAR_ARRAY);
+		cob.astore(2);
+		cob.aload(5);
+		cob.getfield(CD_CHAR_ARRAY_SEQUENCE, "start", ConstantDescs.CD_int);
+		cob.istore(3);
+		cob.aload(5);
+		cob.getfield(CD_CHAR_ARRAY_SEQUENCE, "len", ConstantDescs.CD_int);
+		cob.istore(4);
+		final Label lNullArr = cob.newLabel();
+		emitDispatch(cob, genDesc, groups, nameIndex, true, lNullArr);
+		cob.labelBinding(lNullArr);
+		if (hasOrig) {
+			final Label lArrOrigNull = cob.newLabel();
+			emitDispatch(cob, genDesc, origGroups, nameIndex, true, lArrOrigNull);
+			cob.labelBinding(lArrOrigNull);
+		}
+		cob.aconst_null();
+		cob.areturn();
+
+		// --- Generic CharSequence fallback path: charAt ---
+		cob.labelBinding(lCharAt);
+		cob.aload(1);
+		cob.invokeinterface(CD_CHAR_SEQUENCE, "length", MTD_LENGTH);
+		cob.istore(4);
+		cob.aconst_null();
+		cob.astore(2);
+		cob.iconst_0();
+		cob.istore(3);
+		final Label lNullChar = cob.newLabel();
+		emitDispatch(cob, genDesc, groups, nameIndex, false, lNullChar);
+		cob.labelBinding(lNullChar);
+		if (hasOrig) {
+			final Label lCharOrigNull = cob.newLabel();
+			emitDispatch(cob, genDesc, origGroups, nameIndex, false, lCharOrigNull);
+			cob.labelBinding(lCharOrigNull);
+		}
+		cob.aconst_null();
+		cob.areturn();
+	}
+
+	private static boolean hasHighChar(CharSequence cs) {
+		for (int i = 0; i < cs.length(); i++) {
+			if (cs.charAt(i) > 126) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Dispatches by key length using a single check when only one length exists,
+	 * or a tableswitch across the min..max key lengths.
+	 */
+	private static void emitDispatch(CodeBuilder cob, ClassDesc genDesc, List<String[]> groups,
+			Map<String, Integer> nameIndex, boolean arrayMode, Label lNull) {
+		if (groups.size() == 1) {
+			String[] group = groups.get(0);
+			cob.iload(4);
+			pushInt(cob, group[0].length());
+			cob.if_icmpne(lNull);
+			emitGroupTree(cob, genDesc, group, 0, nameIndex, arrayMode, lNull);
+			return;
+		}
+
+		int minLen = groups.get(0)[0].length();
+		int maxLen = groups.get(groups.size() - 1)[0].length();
+
+		// Use tableswitch when density is reasonable; otherwise fall back to linear checks
+		if (maxLen - minLen <= groups.size() * 2 + 8) {
+			Map<Integer, Label> lenLabels = new HashMap<>();
+			List<SwitchCase> cases = new ArrayList<>(groups.size());
+			for (String[] group : groups) {
+				int len = group[0].length();
+				Label lbl = cob.newLabel();
+				lenLabels.put(len, lbl);
+				cases.add(SwitchCase.of(len, lbl));
+			}
+			cob.iload(4);
+			cob.tableswitch(minLen, maxLen, lNull, cases);
+
+			for (String[] group : groups) {
+				cob.labelBinding(lenLabels.get(group[0].length()));
+				emitGroupTree(cob, genDesc, group, 0, nameIndex, arrayMode, lNull);
+			}
+		} else {
+			for (String[] group : groups) {
+				Label next = cob.newLabel();
+				cob.iload(4);
+				pushInt(cob, group[0].length());
+				cob.if_icmpne(next);
+				emitGroupTree(cob, genDesc, group, 0, nameIndex, arrayMode, lNull);
+				cob.labelBinding(next);
+			}
+			cob.goto_(lNull);
+		}
+	}
+
+	/**
+	 * Emits the compiled decision tree for one length group:
+	 * 1. Verifies any shared prefix characters between {@code pos} and {@code d}.
+	 * 2. If only one candidate remains, returns its Field.
+	 * 3. Otherwise branches on character {@code d} via switch or comparisons.
+	 */
+	private static void emitGroupTree(CodeBuilder cob, ClassDesc genDesc, String[] group, int pos,
+			Map<String, Integer> nameIndex, boolean arrayMode, Label lNull) {
+		final int len = group[0].length();
+		final int d = group.length == 1 ? len : firstDiffPosition(group, pos);
+
+		// Verify all shared prefix characters from pos up to d - 1
+		final String sample = group[0];
+		for (int i = pos; i < d; i++) {
+			emitLoadChar(cob, arrayMode, i);
+			emitCheckExpectedChar(cob, sample.charAt(i), lNull);
+		}
+
+		if (group.length == 1) {
+			cob.aload(0);
+			cob.getfield(genDesc, FIELDS_FIELD, CD_FIELD_ARRAY);
+			pushInt(cob, nameIndex.get(sample));
+			cob.aaload();
+			cob.areturn();
+			return;
+		}
+
+		// Branch on the differing character at index d
+		emitLoadChar(cob, arrayMode, d);
+		cob.istore(6);
+
+		TreeMap<Character, Label> cases = new TreeMap<>();
+		for (String name : group) {
+			cases.putIfAbsent(name.charAt(d), cob.newLabel());
+		}
+
+		if (cases.size() >= 3) {
+			char minChar = cases.firstKey();
+			char maxChar = cases.lastKey();
+			List<SwitchCase> switchCases = new ArrayList<>(cases.size());
+			for (Map.Entry<Character, Label> e : cases.entrySet()) {
+				switchCases.add(SwitchCase.of(e.getKey(), e.getValue()));
+			}
+			cob.iload(6);
+			if (maxChar - minChar <= cases.size() * 2) {
+				cob.tableswitch(minChar, maxChar, lNull, switchCases);
+			} else {
+				cob.lookupswitch(lNull, switchCases);
+			}
+		} else {
+			for (Map.Entry<Character, Label> e : cases.entrySet()) {
+				cob.iload(6);
+				pushInt(cob, e.getKey());
+				cob.if_icmpeq(e.getValue());
+			}
+			cob.goto_(lNull);
+		}
+
+		for (Map.Entry<Character, Label> e : cases.entrySet()) {
+			cob.labelBinding(e.getValue());
+			String[] subgroup = subgroup(group, d, e.getKey());
+			emitGroupTree(cob, genDesc, subgroup, d + 1, nameIndex, arrayMode, lNull);
+		}
+	}
+
+	/**
+	 * Compares the char on top of the stack against {@code expected},
+	 * branching to {@code lNull} on mismatch.
+	 */
+	private static void emitCheckExpectedChar(CodeBuilder cob, char expected, Label lNull) {
+		pushInt(cob, expected);
+		cob.if_icmpne(lNull);
+	}
+
+	private static String[] subgroup(String[] group, int pos, char value) {
+		List<String> out = new ArrayList<>();
+		for (String name : group) {
+			if (name.charAt(pos) == value) {
+				out.add(name);
+			}
+		}
+		return out.toArray(new String[0]);
+	}
+
+	private static int firstDiffPosition(String[] group, int pos) {
+		final int len = group[0].length();
+		for (int i = pos; i < len; i++) {
+			char c = group[0].charAt(i);
+			for (int j = 1; j < group.length; j++) {
+				if (group[j].charAt(i) != c) {
+					return i;
+				}
+			}
+		}
+		return len;
+	}
+
+	private static void emitLoadChar(CodeBuilder cob, boolean arrayMode, int pos) {
+		if (arrayMode) {
+			cob.aload(2);
+			cob.iload(3);
+			if (pos != 0) {
+				pushInt(cob, pos);
+				cob.iadd();
+			}
+			cob.caload();
+		} else {
+			cob.aload(1);
+			pushInt(cob, pos);
+			cob.invokeinterface(CD_CHAR_SEQUENCE, "charAt", MTD_CHAR_AT);
+		}
+	}
+
+	private static void pushInt(CodeBuilder cob, int value) {
+		if (value >= -1 && value <= 5) {
+			switch (value) {
+			case -1:
+				cob.iconst_m1();
+				break;
+			case 0:
+				cob.iconst_0();
+				break;
+			case 1:
+				cob.iconst_1();
+				break;
+			case 2:
+				cob.iconst_2();
+				break;
+			case 3:
+				cob.iconst_3();
+				break;
+			case 4:
+				cob.iconst_4();
+				break;
+			default:
+				cob.iconst_5();
+				break;
+			}
+		} else if (value >= -128 && value <= 127) {
+			cob.bipush(value);
+		} else if (value >= -32768 && value <= 32767) {
+			cob.sipush(value);
+		} else {
+			cob.ldc(value);
+		}
+	}
+
+	private static String simpleNameOf(Type type) {
+		if (type instanceof Class<?> c) {
+			return c.getSimpleName();
+		}
+		return type.getTypeName();
+	}
+
+	private static String sanitize(String value) {
+		if (value == null || value.isEmpty()) {
+			return "_";
+		}
+		StringBuilder sb = new StringBuilder(value.length() + 1);
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			sb.append(Character.isJavaIdentifierPart(c) ? c : '_');
+		}
+		if (!Character.isJavaIdentifierStart(sb.charAt(0))) {
+			sb.insert(0, '_');
+		}
+		return sb.toString();
+	}
+}

@@ -61,11 +61,30 @@ public class CharSequenceLookup<T> {
 
 	}
 
+	private Map<CharSequence, T> originalEntries = Map.of();
+
 	public CharSequenceLookup(Map<CharSequence, T> data) {
+		// Read-only snapshot of the source entries: the original keys in their
+		// original unescaped form mapped to their values. The trie itself stores
+		// only the normalized escape expansions.
+		this.originalEntries = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(data));
 		data.forEach((k, t) -> set(normalize(k), 0, t));
 		if (prefix == null) {
 			prefix = new char[0];
 		}
+	}
+
+	/**
+	 * Returns a read-only view of the entries this lookup was constructed
+	 * with: the original keys in their original unescaped form (a high
+	 * character such as {@code é} appears as itself, not as its escape
+	 * expansion) mapped to their values. Internal trie nodes created during
+	 * construction do not carry a snapshot; this is only meaningful on the
+	 * root instance returned by the {@link #CharSequenceLookup(Map)}
+	 * constructor.
+	 */
+	public Map<CharSequence, T> originalEntries() {
+		return originalEntries;
 	}
 
 	private char[] prefix = null;
@@ -103,8 +122,12 @@ public class CharSequenceLookup<T> {
 	 * {@code &#92;uXXXX} escape. Two passes: one to size the result exactly, one to
 	 * fill it. A character below 32 fails with {@link IllegalArgumentException}
 	 * before any allocation.
+	 * <p>
+	 * Public so that code generators can map an original source key to its
+	 * normalized trie form (and thence to a field index) when embedding the
+	 * source keys as constants.
 	 */
-	private static char[] normalize(CharSequence cs) {
+	public static char[] normalize(CharSequence cs) {
 		final int csl = cs.length();
 		int size = 0;
 		for (int i = 0; i < csl; i++) {
@@ -147,6 +170,13 @@ public class CharSequenceLookup<T> {
 		if (prefix == null) {
 			// this node is empty, fill the prefix and data
 			prefix = Arrays.copyOfRange(cs, pos, csl);
+			this.data = data;
+			return;
+		}
+		if (prefix.length == 0 && pos == csl) {
+			// this node's key ends here: the query is fully consumed and this
+			// node holds the empty-prefix terminal for it, so capture the data
+			// instead of falling through to read one character past the key
 			this.data = data;
 			return;
 		}

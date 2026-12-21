@@ -158,4 +158,5 @@ public class CharSequenceLookupTest {
 		CharSequenceLookup<String> lookup = new CharSequenceLookup<>(Map.of("café", "v1"));
 		Assert.assertEquals(lookup.get("cafe\u0301"), null);
 	}
+
 }

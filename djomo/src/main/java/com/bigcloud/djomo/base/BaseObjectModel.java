@@ -164,6 +164,16 @@ public abstract class BaseObjectModel<T> extends BaseComplexModel<T> implements 
 		return fields.get(name);
 	}
 
+	/**
+	 * The character-sequence lookup backing {@link #getField(CharSequence)}.
+	 * Exposed for {@link com.bigcloud.djomo.object.ObjectModelGenerator}
+	 * implementations that inspect the registered field names and build
+	 * optimized lookup structures from them.
+	 */
+	public CharSequenceLookup<Field> fieldLookup() {
+		return fields;
+	}
+
 	@Override
 	public List<Field> fields() {
 		return fieldList;
