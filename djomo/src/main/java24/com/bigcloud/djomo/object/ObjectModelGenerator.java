@@ -77,7 +77,6 @@ final class ObjectModelGenerator {
 	private static final ClassDesc CD_BASE_OBJECT_MODEL = ClassDesc.of("com.bigcloud.djomo.base.BaseObjectModel");
 	private static final ClassDesc CD_BASE_MODEL = ClassDesc.of("com.bigcloud.djomo.base.BaseModel");
 	private static final ClassDesc CD_CLASS = ClassDesc.of("java.lang.Class");
-	private static final ClassDesc CD_OBJECT_ARRAY = ClassDesc.ofDescriptor("[Ljava/lang/Object;");
 	private static final ClassDesc CD_METHOD_HANDLE = ClassDesc.of("java.lang.invoke.MethodHandle");
 	private static final ClassDesc CD_METHOD_HANDLE_ARRAY = CD_METHOD_HANDLE.arrayType();
 	private static final ClassDesc CD_RECORD_MODEL = ClassDesc.of("com.bigcloud.djomo.object.RecordModel");
@@ -124,7 +123,22 @@ final class ObjectModelGenerator {
 		}
 	}
 
-	private static final ConcurrentHashMap<Class<?>, RecordMakerInfo> RECORD_MAKERS = new ConcurrentHashMap<>();
+	private static final ClassValue<RecordMakerInfo> RECORD_MAKERS = new ClassValue<RecordMakerInfo>() {
+
+		@Override
+		protected RecordMakerInfo computeValue(Class<?> type) {
+			if (type == null || !type.isRecord() || !Modifier.isPublic(type.getModifiers())) {
+				return null;
+			}
+			MethodHandle constructor;
+			try {
+				constructor = LOOKUP.unreflectConstructor(type.getDeclaredConstructors()[0]);
+			} catch (IllegalAccessException e) {
+				return null;
+			}
+			return generateRecordMaker(type, constructor.type());
+		}
+	};
 
 	/**
 	 * Returns the strongly typed field mutators for a record type, or an empty
@@ -255,7 +269,7 @@ final class ObjectModelGenerator {
 
 		if (literalModel instanceof RecordModel<?> recordModel) {
 			parentArgs = new Object[] { type, context, recordModel.constructor };
-			recordMaker = recordMakerInfo(recordModel);
+			recordMaker = RECORD_MAKERS.get(rawType);
 		} else if (literalModel instanceof BuilderModel builderModel) {
 			parentArgs = new Object[] { type, context, builderModel.builderMethod, builderModel.buildMethod };
 			if (rawType != null) {
@@ -422,22 +436,6 @@ final class ObjectModelGenerator {
 		MethodHandles.Lookup hidden = LOOKUP.defineHiddenClass(bytes, true);
 		MethodHandle ctor = hidden.findConstructor(hidden.lookupClass(), generatedCtorType);
 		return (ObjectModel<?>) ctor.invokeWithArguments(parentArgs);
-	}
-
-	private static RecordMakerInfo recordMakerInfo(RecordModel<?> recordModel) {
-		MethodHandle constructor = recordModel.constructor;
-		if (constructor == null) {
-			return null;
-		}
-		Class<?> recordType = recordModel.getType();
-		if (recordType == null || !recordType.isRecord() || !Modifier.isPublic(recordType.getModifiers())) {
-			return null;
-		}
-		try {
-			return RECORD_MAKERS.computeIfAbsent(recordType, t -> generateRecordMaker(t, constructor.type()));
-		} catch (Throwable t) {
-			return null;
-		}
 	}
 
 	/**
