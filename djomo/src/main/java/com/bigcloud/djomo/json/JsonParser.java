@@ -127,10 +127,10 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	private int seekChar(char[] input, int rp, char seek) {
 		if (rp < inputLength) {
 			char inputChar = input[rp];
+			if (inputChar == seek) {
+				return rp + 1;
+			}
 			if (inputChar > ' ') {
-				if (inputChar == seek) {
-					return rp + 1;
-				}
 				readPosition = rp;
 				return -inputChar;
 			}
@@ -156,10 +156,10 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		int rp = readPosition;
 		if (rp < inputLength) {
 			char inputChar = input[rp++];
+			if (inputChar == seek) {
+				return rp;
+			}
 			if (inputChar > ' ') {
-				if (inputChar == seek) {
-					return rp;
-				}
 				return -inputChar;
 			}
 		}
