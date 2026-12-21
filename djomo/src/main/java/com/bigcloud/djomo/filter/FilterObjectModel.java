@@ -23,6 +23,11 @@ import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A filtering wrapper around an {@link com.bigcloud.djomo.api.ObjectModel};
+ * delegates all operations to the wrapped model by default, allowing subclasses
+ * to intercept just the operations of interest.
+ */
 public class FilterObjectModel<O> extends FilterModel<O> implements ObjectModel<O> {
 	protected final ObjectModel<O> objectModel;
 	public FilterObjectModel(ObjectModel<O> delegate) {

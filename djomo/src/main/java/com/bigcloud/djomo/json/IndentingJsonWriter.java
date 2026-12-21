@@ -22,6 +22,10 @@ import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.api.config.JsonWriterConfig;
 import com.bigcloud.djomo.io.CharSink;
 
+/**
+ * A JSON writer producing human-readable, indented output using a configured
+ * indent string; see {@link com.bigcloud.djomo.Json#write(Object, java.io.Writer, String, com.bigcloud.djomo.api.VisitorFilterFactory...)}.
+ */
 public class IndentingJsonWriter extends BaseJsonWriter {
 	private static final char[] FIELD_SEP = { ' ', ':', ' ' };
 	private final char[] indent;

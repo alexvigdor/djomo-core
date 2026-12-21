@@ -32,6 +32,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseComplexModel;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} for {@link java.util.Map}
+ * types, exposing map entries as dynamic fields.
+ */
 public class MapModel<T extends Map> extends BaseComplexModel<T> implements ObjectModel<T> {
 	final ModelContext context;
 	final MethodHandle constructor;

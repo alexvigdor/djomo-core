@@ -24,6 +24,10 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseListModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseListModel} backed by a
+ * {@link java.util.stream.Stream}, streaming items through the item model.
+ */
 public class StreamModel<T extends Stream> extends BaseListModel<T> {
 	
 	public StreamModel(Type type, ModelContext context, Type valueType) {

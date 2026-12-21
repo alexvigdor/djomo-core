@@ -29,6 +29,10 @@ import com.bigcloud.djomo.annotation.Property;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.base.BaseObjectModel;
 
+/**
+ * Base {@link com.bigcloud.djomo.api.ObjectModel} deriving fields from the
+ * public methods (getters and setters) of the modeled type.
+ */
 public abstract class ObjectMethodsModel<T> extends BaseObjectModel<T> {
 
 	public ObjectMethodsModel(Type type, ModelContext context) throws IllegalAccessException {

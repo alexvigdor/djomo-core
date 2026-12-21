@@ -22,6 +22,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping enum values to and from their constant names.
+ */
 public class EnumModel<T extends Enum<T>> extends BaseModel<T> {
 
 	public EnumModel(Type type, ModelContext context) {

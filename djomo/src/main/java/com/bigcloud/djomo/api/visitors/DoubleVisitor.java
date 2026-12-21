@@ -20,6 +20,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for double values.  These values flow through the
+ * dedicated visitDouble visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitDouble) for filters that need to inspect or transform double values.
+ */
 @FunctionalInterface
 public interface DoubleVisitor extends VisitorFilterFactory {
 	void visitDouble(double d, Visitor visitor);

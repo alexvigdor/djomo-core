@@ -34,6 +34,11 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseObjectModel;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} for
+ * {@link java.util.EnumMap} types, treating enum constants as a fixed set of
+ * fields.
+ */
 public class EnumMapModel<T extends EnumMap>
 		extends BaseObjectModel<T> {
 	final Model keyModel;

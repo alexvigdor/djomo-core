@@ -20,6 +20,11 @@ import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 
+/**
+ * A functional interface for parsing double values; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters
+ * that intercept the parser's parseDouble lane.
+ */
 @FunctionalInterface
 public interface DoubleParser extends ParserFilterFactory {
 	double parseDouble(Parser parser);

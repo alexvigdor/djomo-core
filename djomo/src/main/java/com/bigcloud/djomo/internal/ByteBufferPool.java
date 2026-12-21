@@ -20,6 +20,11 @@ package com.bigcloud.djomo.internal;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 
+/**
+ * Pool of reusable byte buffers for UTF-8 writing.  Platform threads cache a
+ * buffer per-thread; virtual threads draw from striped ring buffers to avoid
+ * unbounded per-thread allocation.
+ */
 public final class ByteBufferPool {
 	public static final int BUFFER_SIZE = 8192;
 

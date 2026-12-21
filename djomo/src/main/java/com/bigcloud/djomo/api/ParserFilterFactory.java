@@ -15,6 +15,15 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * Factory producing {@link ParserFilter} instances for read operations.
+ * Factories are registered on a {@link com.bigcloud.djomo.Json} with
+ * {@link com.bigcloud.djomo.Json.JsonBuilder#parse(ParserFilterFactory...)}
+ * or passed as varargs to individual read operations.  Order matters: filters
+ * are invoked in the order configured, with filters attached via
+ * {@link com.bigcloud.djomo.api.config.JsonParserConfig} (or the builder)
+ * running before filters passed ad-hoc as varargs.
+ */
 public interface ParserFilterFactory {
 	ParserFilter newParserFilter();
 }

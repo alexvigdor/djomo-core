@@ -32,6 +32,10 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.internal.CharSequenceLookup;
 
+/**
+ * A model mapping {@link Class} values, resolving class names against an
+ * allowlist of permitted classes.
+ */
 public class ClassModel extends BaseModel<Class<?>> {
 	final CharSequenceLookup<Class<?>> lookup;
 

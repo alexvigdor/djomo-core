@@ -19,6 +19,10 @@ import java.util.Map;
 
 import com.bigcloud.djomo.api.ObjectModel;
 
+/**
+ * Applies field renaming mappings to object models, re-keying fields whose names
+ * appear in the mapping while leaving all other fields untouched.
+ */
 public class RenameFieldModels {
 	FilterFieldObjectModels filterFieldObjectModels;
 

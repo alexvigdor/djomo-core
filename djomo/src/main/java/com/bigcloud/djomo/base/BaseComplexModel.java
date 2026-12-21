@@ -23,6 +23,12 @@ import java.util.Map;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.ModelContext;
 
+/**
+ * Base for models of complex generic types, such as maps and collections.
+ * Captures the actual type arguments of the parameterized type (or of the type's
+ * generic superclass for raw types) so element and value models can be resolved
+ * during construction.
+ */
 public abstract class BaseComplexModel<T> extends BaseModel<T> {
 	final protected Map<String, Type> typeArgs;
 

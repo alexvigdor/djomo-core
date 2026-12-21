@@ -20,6 +20,11 @@ import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.base.BaseParserFilter;
 import com.bigcloud.djomo.error.ModelException;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseParserFilter} limiting the nesting depth
+ * of parsed objects and lists, throwing a {@link com.bigcloud.djomo.error.ModelException}
+ * once the configured maximum is exceeded.  Part of {@link com.bigcloud.djomo.api.config.JsonConfig#DEFAULT}.
+ */
 public class LimitDepthParser extends BaseParserFilter {
 	private final int maxDepth;
 	private int depthRemaining;

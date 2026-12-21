@@ -15,6 +15,9 @@
  *******************************************************************************/
 package com.bigcloud.djomo.error;
 
+/**
+ * Thrown when reading a field value out of an object fails.
+ */
 public class GetFieldException extends ModelException{
 	private static final long serialVersionUID = 8130940072942010272L;
 

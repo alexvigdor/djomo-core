@@ -31,6 +31,11 @@ import java.util.stream.Collectors;
 import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ModelContext;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} for classes following the
+ * builder pattern, constructing instances via a builder method and
+ * materializing them with a build method.
+ */
 public class BuilderModel<T> extends ObjectMethodsModel<T> {
 	final MethodHandle builderMethod;
 	final MethodHandle buildMethod;

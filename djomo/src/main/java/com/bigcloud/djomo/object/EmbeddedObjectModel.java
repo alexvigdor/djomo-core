@@ -32,6 +32,11 @@ import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.filter.FilterField;
 import com.bigcloud.djomo.internal.CharSequenceLookup;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} composing the fields of an
+ * {@link com.bigcloud.djomo.annotation.Embed}-embedded object into the fields
+ * of its enclosing object model.
+ */
 public class EmbeddedObjectModel<T> extends BaseModel<T> implements ObjectModel<T> {
 	final Field[] fields;
 	final ObjectModel<?>[] embedModels;

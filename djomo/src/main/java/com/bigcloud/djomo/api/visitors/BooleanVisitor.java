@@ -20,6 +20,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for boolean values.  These values flow through the
+ * dedicated visitBoolean visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitBoolean) for filters that need to inspect or transform boolean values.
+ */
 @FunctionalInterface
 public interface BooleanVisitor extends VisitorFilterFactory {
 	void visitBoolean(boolean b, Visitor visitor);

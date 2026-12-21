@@ -28,6 +28,14 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.error.AnnotationException;
 
+/**
+ * Base implementation of {@link com.bigcloud.djomo.api.Model}.  Handles
+ * null-safe visiting, conversion of arbitrary objects via
+ * {@link InstanceParser}, and registration with the
+ * {@link com.bigcloud.djomo.api.ModelContext} during construction so that
+ * circular references resolve.  Subclasses supply the concrete parse and visit
+ * behavior for their type.
+ */
 public abstract class BaseModel<T> implements Model<T> {
 	final protected Class<T> type;
 	final protected Models models;

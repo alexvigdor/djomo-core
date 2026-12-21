@@ -39,6 +39,14 @@ import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
 import com.bigcloud.djomo.internal.FloatingParser;
 import com.bigcloud.djomo.io.DocLimitingReader;
 
+/**
+ * Streaming JSON parser reading a single JSON value (object, array, or scalar)
+ * from a {@link java.io.Reader}, applying the document size limit and the
+ * configured {@link com.bigcloud.djomo.api.ParserFilter} chain.  Like all
+ * {@link com.bigcloud.djomo.Json} read operations, only the first JSON value
+ * in the source is consumed; trailing content is ignored and the source is not
+ * necessarily read to its end.
+ */
 public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	// Scale to 9 digits: index 0 (0 digits) to index 9 (9 digits)
 	private static final int[] SCALE = { 0, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000, 100, 10, 1 };

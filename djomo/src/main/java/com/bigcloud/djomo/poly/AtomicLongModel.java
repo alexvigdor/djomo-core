@@ -24,6 +24,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.concurrent.atomic.AtomicLong} to and from
+ * JSON numbers.
+ */
 public class AtomicLongModel extends BaseModel<AtomicLong> {
 	final Model<?> valueModel;
 

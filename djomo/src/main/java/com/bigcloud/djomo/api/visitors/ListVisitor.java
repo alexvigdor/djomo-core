@@ -21,6 +21,12 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for list values; intercepts the visitList lane, receiving
+ * the list, its {@link com.bigcloud.djomo.api.ListModel}, and the next
+ * visitor in the chain.  Use it to rewrite a collection or its contents
+ * during serialization.
+ */
 @FunctionalInterface
 public interface ListVisitor extends VisitorFilterFactory {
 	void visitList(Object list, ListModel model, Visitor visitor);

@@ -23,6 +23,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModel} for bare {@link Object} values;
+ * parses any JSON value as-is and visits values by their concrete runtime type.
+ */
 public class AnyModel extends BaseModel<Object>{
 
 	public AnyModel(Type type, ModelContext context) {

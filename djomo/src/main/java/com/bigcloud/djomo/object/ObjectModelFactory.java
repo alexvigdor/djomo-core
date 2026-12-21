@@ -29,6 +29,11 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.base.BaseModelFactory;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModelFactory} producing
+ * {@link com.bigcloud.djomo.api.ObjectModel} instances for bean, record,
+ * builder, and map types.
+ */
 public class ObjectModelFactory extends BaseModelFactory {
 	MethodHandles.Lookup lookup = MethodHandles.publicLookup();
 

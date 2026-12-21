@@ -26,6 +26,10 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseListModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseListModel} for java array types,
+ * parsing JSON arrays into arrays of the component type.
+ */
 public class ArrayModel<T> extends BaseListModel<T> {
 	final Class<?> componentType;
 

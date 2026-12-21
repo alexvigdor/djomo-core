@@ -27,6 +27,11 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseListModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseListModel} for
+ * {@link java.util.Collection} types, constructing the collection with the
+ * supplied constructor or supplier and adding items through the item model.
+ */
 public class CollectionModel<T extends Collection> extends BaseListModel<T> {
 	final Supplier<T> constructor;
 

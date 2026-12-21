@@ -19,6 +19,12 @@ import java.io.FilterReader;
 import java.io.IOException;
 import java.io.Reader;
 
+/**
+ * A {@link java.io.FilterReader} enforcing a maximum document size, throwing
+ * {@link java.io.IOException} once the limit is exceeded.  Used by
+ * {@link com.bigcloud.djomo.json.JsonParser} to enforce the document limit
+ * configured in {@link com.bigcloud.djomo.api.config.JsonParserConfig}.
+ */
 public class DocLimitingReader extends FilterReader {
 	final long limit;
 	long remaining;

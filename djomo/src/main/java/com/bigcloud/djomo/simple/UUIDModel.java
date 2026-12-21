@@ -23,6 +23,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.UUID} values to and from JSON strings.
+ */
 public class UUIDModel extends BaseModel<UUID>  {
 
 	public UUIDModel(Type type, ModelContext context) {

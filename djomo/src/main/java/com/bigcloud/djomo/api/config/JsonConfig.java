@@ -19,6 +19,14 @@ import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.filter.parsers.LimitDepthParser;
 import com.bigcloud.djomo.filter.visitors.LimitDepthVisitor;
 
+/**
+ * Bundles the parser-side and writer-side configuration for a
+ * {@link com.bigcloud.djomo.Json} instance: document size limit and parser
+ * filters, and NaN output policy and visitor filters.  Use {@link #DEFAULT}
+ * for safe defaults, {@link #UNBOUNDED} for maximum throughput with trusted
+ * input and output, or construct directly from {@link JsonParserConfig} and
+ * {@link JsonWriterConfig}.
+ */
 public record JsonConfig(JsonParserConfig parserConfig, JsonWriterConfig writerConfig) {
 	/**
 	 * Default configuration limits parser to 64 million chars and 1000 levels of depth, 

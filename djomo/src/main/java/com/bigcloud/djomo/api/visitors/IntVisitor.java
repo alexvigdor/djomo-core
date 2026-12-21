@@ -20,6 +20,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for int values.  These values flow through the
+ * dedicated visitInt visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitInt) for filters that need to inspect or transform int values.
+ */
 @FunctionalInterface
 public interface IntVisitor extends VisitorFilterFactory {
 	void visitInt(int i, Visitor visitor);

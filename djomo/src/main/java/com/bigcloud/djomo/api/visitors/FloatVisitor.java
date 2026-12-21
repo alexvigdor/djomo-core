@@ -20,6 +20,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for float values.  These values flow through the
+ * dedicated visitFloat visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitFloat) for filters that need to inspect or transform float values.
+ */
 @FunctionalInterface
 public interface FloatVisitor extends VisitorFilterFactory {
 	void visitFloat(float f, Visitor visitor);

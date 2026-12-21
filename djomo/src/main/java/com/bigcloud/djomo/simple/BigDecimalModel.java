@@ -24,6 +24,10 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
 
+/**
+ * A model reading and writing {@link java.math.BigDecimal} values, accepting
+ * and emitting JSON numbers or quoted strings.
+ */
 public class BigDecimalModel extends BaseModel<BigDecimal> {
 
 	public BigDecimalModel(Type type, ModelContext context) {

@@ -15,6 +15,15 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * Factory producing {@link VisitorFilter} instances for write operations.
+ * Factories are registered on a {@link com.bigcloud.djomo.Json} with
+ * {@link com.bigcloud.djomo.Json.JsonBuilder#visit(VisitorFilterFactory...)}
+ * or passed as varargs to individual write operations.  Order matters: filters
+ * are invoked in the order configured, with filters attached via
+ * {@link com.bigcloud.djomo.api.config.JsonWriterConfig} (or the builder)
+ * running before filters passed ad-hoc as varargs.
+ */
 public interface VisitorFilterFactory {
 	VisitorFilter newVisitorFilter();
 }

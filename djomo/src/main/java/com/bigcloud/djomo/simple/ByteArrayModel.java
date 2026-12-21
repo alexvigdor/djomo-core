@@ -22,6 +22,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@code byte[]} values, encoded as Base64 strings.
+ */
 public class ByteArrayModel extends BaseModel<byte[]> {
 
 	public ByteArrayModel(ModelContext context) {

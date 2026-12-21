@@ -25,6 +25,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.function.Supplier}, converting to and from a
+ * lambda producing the supplied value.
+ */
 public class SupplierModel<V> extends BaseModel<Supplier<V>> {
 	final Model<V> valueModel;
 

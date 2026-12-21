@@ -20,6 +20,11 @@ import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 
+/**
+ * A functional interface for parsing long values; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters
+ * that intercept the parser's parseLong lane.
+ */
 @FunctionalInterface
 public interface LongParser extends ParserFilterFactory {
 	long parseLong(Parser parser);

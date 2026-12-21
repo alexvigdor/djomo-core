@@ -20,6 +20,11 @@ import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 
+/**
+ * A functional interface for parsing float values; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters
+ * that intercept the parser's parseFloat lane.
+ */
 @FunctionalInterface
 public interface FloatParser extends ParserFilterFactory {
 	float parseFloat(Parser parser);

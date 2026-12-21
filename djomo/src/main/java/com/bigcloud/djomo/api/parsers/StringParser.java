@@ -20,6 +20,13 @@ import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 
+/**
+ * A functional interface for parsing string values; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters that
+ * intercept the parser's parseString lane.  Note that the returned
+ * {@link CharSequence} may be backed by a pooled, reusable buffer; see
+ * {@link com.bigcloud.djomo.api.Parser#parseString()}.
+ */
 @FunctionalInterface
 public interface StringParser extends ParserFilterFactory {
 	CharSequence parseString(Parser parser);

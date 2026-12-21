@@ -38,6 +38,13 @@ import com.bigcloud.djomo.internal.DoublePrinter;
 import com.bigcloud.djomo.internal.FloatPrinter;
 import com.bigcloud.djomo.io.CharSink;
 
+/**
+ * Base {@link com.bigcloud.djomo.api.Visitor} serializing object models to
+ * JSON.  Applies the configured {@link com.bigcloud.djomo.api.VisitorFilter}
+ * chain and NaN output policy, writing to a
+ * {@link com.bigcloud.djomo.io.CharSink}.  Subclasses provide the concrete
+ * output formatting; see {@link JsonWriter} and {@link IndentingJsonWriter}.
+ */
 public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseable {
 	public static final int BUF_LEN = CharBufferPool.IO_BUFFER_SIZE;
 	private static final char[] MIN_LONG_CHARS = { '-', '9', '2', '2', '3', '3', '7', '2', '0', '3', '6', '8', '5', '4',

@@ -22,6 +22,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for {@link java.math.BigDecimal} values.  These values flow through the
+ * dedicated visitBigDecimal visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitBigDecimal) for filters that need to inspect or transform BigDecimal values.
+ */
 @FunctionalInterface
 public interface BigDecimalVisitor extends VisitorFilterFactory {
 	void visitBigDecimal(BigDecimal value, Visitor visitor);

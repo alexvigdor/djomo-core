@@ -21,6 +21,12 @@ import java.lang.reflect.Type;
 
 import com.bigcloud.djomo.api.ModelFactory;
 
+/**
+ * Convenience base for {@link com.bigcloud.djomo.api.ModelFactory}
+ * implementations, providing helpers to resolve raw types and type arguments
+ * from a {@link java.lang.reflect.Type} and to locate accessible no-arg
+ * constructors.
+ */
 public abstract class BaseModelFactory implements ModelFactory {
 	protected Type getTypeParameter(Type type, int index){
 		if (!(type instanceof ParameterizedType)) {

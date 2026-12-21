@@ -23,6 +23,13 @@ import com.bigcloud.djomo.api.ParserTypedFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 import com.bigcloud.djomo.internal.ConcreteType;
 
+/**
+ * A functional interface for parsing an object model; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters that
+ * intercept the parser's parseObject lane.  The unbounded
+ * {@link #newParserFilter()} form resolves the concrete target type from the
+ * implementing class's generic superclass when possible.
+ */
 @FunctionalInterface
 public interface ObjectParser<M> extends ParserFilterFactory, ParserTypedFilterFactory {
 	M parseObject(ObjectModel<M> model, Parser parser);

@@ -19,6 +19,12 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Optional;
 
+/**
+ * Utility resolving concrete type arguments from the generic superclass of an
+ * anonymous subclass at runtime, used by functional filter factories (for
+ * example {@link com.bigcloud.djomo.api.parsers.ObjectParser}) to infer target
+ * types, with descriptive errors guiding users to declare a concrete subclass.
+ */
 public class ConcreteType {
 	public static <T> Class<T> get(Class<?> source, int typeIndex) {
 		var resolved = tryGet(source, typeIndex);

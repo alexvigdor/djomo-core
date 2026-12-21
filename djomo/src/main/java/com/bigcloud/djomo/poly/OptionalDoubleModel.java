@@ -24,6 +24,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.OptionalDouble}; empty values are written as
+ * JSON null.
+ */
 public class OptionalDoubleModel extends BaseModel<OptionalDouble> {
 	final Model<?> valueModel;
 

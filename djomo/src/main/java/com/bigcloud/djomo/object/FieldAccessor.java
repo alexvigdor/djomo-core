@@ -25,6 +25,10 @@ import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+/**
+ * Reads a field value from a target object using method handles or reflection,
+ * with type-specialized variants avoiding boxing for primitive fields.
+ */
 public interface FieldAccessor<T> {
 	T get(Object target);
 

@@ -33,6 +33,11 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.base.BaseModelFactory;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModelFactory} producing models for
+ * simple scalar types: enums, numbers, booleans, characters, strings,
+ * {@link java.util.UUID}, and temporal types.
+ */
 public class SimpleModelFactory extends BaseModelFactory {
 	private final MethodHandles.Lookup lookup = MethodHandles.lookup();
 

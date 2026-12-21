@@ -20,6 +20,11 @@ package com.bigcloud.djomo.internal;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 
+/**
+ * Pool of reusable char buffers for parsing and writing.  Platform threads
+ * cache a pair per-thread; virtual threads draw from striped ring buffers
+ * sized to the processor count to avoid unbounded per-thread allocation.
+ */
 public class CharBufferPool {
 	public static final int IO_BUFFER_SIZE = 8192;
 	public static final int SCRATCH_BUFFER_SIZE = 8192;

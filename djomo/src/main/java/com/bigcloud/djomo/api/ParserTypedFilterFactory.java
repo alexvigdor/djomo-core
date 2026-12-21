@@ -15,6 +15,12 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * A {@link ParserFilterFactory} for filters that should only intercept parsing
+ * of a specific type or subtype.  {@link #newParserFilter(Class)} produces a
+ * filter that intercepts parseObject calls whose model type is assignable to
+ * the bounding type and passes through all other types.
+ */
 public interface ParserTypedFilterFactory {
 	ParserFilter newParserFilter(Class<?> boundingType);
 }

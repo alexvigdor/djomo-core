@@ -31,6 +31,12 @@ import java.util.stream.Collectors;
 import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ModelContext;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} for JavaBean-style classes,
+ * discovering fields from public getter and setter methods and honoring
+ * {@link com.bigcloud.djomo.annotation.Property} and
+ * {@link com.bigcloud.djomo.annotation.Ignore} annotations.
+ */
 public class BeanModel<T> extends ObjectMethodsModel<T> {
 	private final MethodHandle constructor;
 

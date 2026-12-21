@@ -23,6 +23,11 @@ import java.lang.annotation.Inherited;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
+/**
+ * Assigns the JSON property name for a bean field, getter/setter pair, or
+ * record component.  {@link #value()} sets the primary name; {@link #alias()}
+ * provides additional names that resolve to the same field during parsing.
+ */
 @Documented
 @Retention(RUNTIME)
 @Target({ ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT })

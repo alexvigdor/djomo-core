@@ -22,6 +22,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for {@link java.math.BigInteger} values.  These values flow through the
+ * dedicated visitBigInteger visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitBigInteger) for filters that need to inspect or transform BigInteger values.
+ */
 @FunctionalInterface
 public interface BigIntegerVisitor extends VisitorFilterFactory {
 	void visitBigInteger(BigInteger value, Visitor visitor);

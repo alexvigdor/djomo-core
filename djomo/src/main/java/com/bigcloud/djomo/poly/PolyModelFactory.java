@@ -31,6 +31,12 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.base.BaseModelFactory;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModelFactory} producing models for
+ * polyfill types: {@link java.util.Optional} variants, atomic types,
+ * {@link java.util.concurrent.Future}, {@link java.util.function.Supplier}, and
+ * bare {@link Object}.
+ */
 public class PolyModelFactory extends BaseModelFactory {
 
 	@Override

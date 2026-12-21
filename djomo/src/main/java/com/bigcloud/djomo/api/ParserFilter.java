@@ -15,6 +15,14 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * A filter that intercepts parsing for specific models or types. Extends
+ * {@link Parser}, providing the filter a delegate for the next parser in the
+ * chain, and extends {@link ParserFilterFactory}, allowing the filter to
+ * produce itself. Implementations should generally extend
+ * {@link com.bigcloud.djomo.base.BaseParserFilter}, which provides pass-through
+ * behavior for all parse methods and safe cloning between parse operations.
+ */
 public interface ParserFilter extends Parser, ParserFilterFactory {
 	void filter(Parser parser);
 }

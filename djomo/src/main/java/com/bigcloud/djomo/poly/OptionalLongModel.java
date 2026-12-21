@@ -24,6 +24,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.OptionalLong}; empty values are written as
+ * JSON null.
+ */
 public class OptionalLongModel extends BaseModel<OptionalLong> {
 	final Model<?> valueModel;
 

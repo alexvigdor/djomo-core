@@ -39,6 +39,10 @@ import com.bigcloud.djomo.filter.FilterField;
 import com.bigcloud.djomo.json.SafeString;
 import com.bigcloud.djomo.poly.ResolverModel;
 
+/**
+ * A {@link com.bigcloud.djomo.api.Field} implementation backed by JavaBean-style
+ * getter and setter methods on the target object.
+ */
 public class BeanField implements Field, Cloneable {
 	protected final FieldAccessor<?> accessor;
 	protected final FieldMutator<?> mutator;

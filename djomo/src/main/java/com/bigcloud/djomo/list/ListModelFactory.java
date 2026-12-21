@@ -32,6 +32,11 @@ import com.bigcloud.djomo.base.BaseModelFactory;
 import com.bigcloud.djomo.simple.ByteArrayModel;
 import com.bigcloud.djomo.simple.CharArrayModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModelFactory} producing
+ * {@link com.bigcloud.djomo.api.ListModel} instances for
+ * {@link java.util.Collection} and array types.
+ */
 public class ListModelFactory extends BaseModelFactory {
 	MethodHandles.Lookup lookup = MethodHandles.lookup();
 

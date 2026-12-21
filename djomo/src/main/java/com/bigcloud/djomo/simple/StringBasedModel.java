@@ -21,6 +21,10 @@ import java.lang.reflect.Type;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
 
+/**
+ * A model for types constructible from the parsed string via a constructor
+ * method.
+ */
 public class StringBasedModel<T> extends CharSequenceBasedModel<T> {
 
 	public StringBasedModel(Type type, ModelContext context, MethodHandle constructor, MethodHandle toString) {

@@ -25,6 +25,10 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
 
+/**
+ * Base model for types constructible from a CharSequence via a constructor
+ * method, converting back with a toString method.
+ */
 public class CharSequenceBasedModel<T> extends BaseModel<T> {
 	final MethodHandle constructor;
 	final MethodHandle toString;

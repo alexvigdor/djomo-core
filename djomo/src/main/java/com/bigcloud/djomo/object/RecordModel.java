@@ -32,6 +32,10 @@ import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.object.BeanField.Builder;
 
+/**
+ * An {@link com.bigcloud.djomo.api.ObjectModel} for record types, deriving
+ * fields from record components and accessor methods.
+ */
 public class RecordModel<T>
 		extends ObjectMethodsModel<T> {
 	final MethodHandle constructor;

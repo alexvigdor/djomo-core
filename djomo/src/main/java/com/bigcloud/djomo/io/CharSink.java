@@ -15,6 +15,12 @@
  *******************************************************************************/
 package com.bigcloud.djomo.io;
 
+/**
+ * Callback sink receiving character output buffers from a JSON writer.  The
+ * writer fills a shared buffer and calls {@link #next(int)} or
+ * {@link #last(int)} to consume the specified number of characters from the
+ * most recently buffered array.
+ */
 public interface CharSink {
 	void buffer(char[] buffer);
 	// sink should consume len chars from buffer

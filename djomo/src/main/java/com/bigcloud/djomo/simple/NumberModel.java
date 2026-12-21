@@ -26,6 +26,10 @@ import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.internal.CharArraySequence;
 import com.bigcloud.djomo.internal.FloatingParser;
 
+/**
+ * Base model for numeric wrapper types, handling parsing and conversion of JSON
+ * numbers.
+ */
 public class NumberModel<N extends Number> extends BaseModel<N> {
 
 	/**

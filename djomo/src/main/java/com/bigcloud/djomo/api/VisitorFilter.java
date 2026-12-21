@@ -15,6 +15,15 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * A filter that intercepts visiting (serialization) for specific models or
+ * types.  Extends {@link Visitor}, providing the filter a delegate for the
+ * next visitor in the chain, and extends {@link VisitorFilterFactory},
+ * allowing the filter to produce itself.  Implementations should generally
+ * extend {@link com.bigcloud.djomo.base.BaseVisitorFilter}, which provides
+ * pass-through behavior for all visit methods and safe cloning between write
+ * operations.
+ */
 public interface VisitorFilter extends Visitor, VisitorFilterFactory {
 	void filter(Visitor visitor);
 }

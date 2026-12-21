@@ -22,6 +22,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link Boolean} values to and from JSON booleans.
+ */
 public class BooleanModel extends BaseModel<Boolean> {
 
 	public BooleanModel(Type type, ModelContext context) {

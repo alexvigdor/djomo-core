@@ -26,6 +26,12 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.ModelFactory;
 
+/**
+ * A {@link com.bigcloud.djomo.api.ModelFactory} producing
+ * {@link ResolverModel} instances for types with registered
+ * {@link com.bigcloud.djomo.Resolver}s or
+ * {@link com.bigcloud.djomo.annotation.Resolve} annotations.
+ */
 public class ResolverModelFactory implements ModelFactory {
 	private final ConcurrentHashMap<Type, Resolver<?>> resolvers = new ConcurrentHashMap<>();
 

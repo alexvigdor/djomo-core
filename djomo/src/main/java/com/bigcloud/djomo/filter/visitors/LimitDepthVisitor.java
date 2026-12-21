@@ -17,6 +17,12 @@ package com.bigcloud.djomo.filter.visitors;
 
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseVisitorFilter} limiting the nesting depth
+ * of visited objects and lists, throwing a
+ * {@link com.bigcloud.djomo.error.ModelException} once the configured maximum is
+ * exceeded.  Part of {@link com.bigcloud.djomo.api.config.JsonConfig#DEFAULT}.
+ */
 public class LimitDepthVisitor extends BaseVisitorFilter {
 	private final int maxDepth;
 	private int depthRemaining;

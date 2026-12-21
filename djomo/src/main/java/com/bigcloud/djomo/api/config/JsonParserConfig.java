@@ -19,6 +19,12 @@ import java.util.Arrays;
 
 import com.bigcloud.djomo.api.ParserFilterFactory;
 
+/**
+ * Parser-side configuration for read operations: the maximum document size in
+ * characters and the set of {@link com.bigcloud.djomo.api.ParserFilterFactory}
+ * instances applied to all reads.  Filters configured here run before filters
+ * passed ad-hoc as varargs to read methods.
+ */
 public class JsonParserConfig {
 	private final long docLimit;
 	private final ParserFilterFactory[] parserFilters;

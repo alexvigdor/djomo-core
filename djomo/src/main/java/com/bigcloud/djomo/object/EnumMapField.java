@@ -23,6 +23,10 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A {@link com.bigcloud.djomo.api.Field} representing a single key in an
+ * {@link java.util.EnumMap}.
+ */
 public class EnumMapField implements Field {
 	final Enum enumVal;
 	final Model model;

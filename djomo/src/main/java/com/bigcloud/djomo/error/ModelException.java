@@ -15,6 +15,10 @@
  *******************************************************************************/
 package com.bigcloud.djomo.error;
 
+/**
+ * Base runtime exception thrown when a model operation fails, for example when
+ * input is malformed or an object cannot be converted to the target type.
+ */
 public class ModelException extends RuntimeException {
 	private static final long serialVersionUID = -4644606363044519690L;
 

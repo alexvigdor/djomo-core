@@ -24,6 +24,11 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.base.BaseModelFactory;
 import com.bigcloud.djomo.error.AnnotationException;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModelFactory} honoring the
+ * {@link com.bigcloud.djomo.annotation.Remodel} annotation, replacing a type's
+ * model with the annotated model class.
+ */
 public class RemodelFactory extends BaseModelFactory {
 
 	@Override

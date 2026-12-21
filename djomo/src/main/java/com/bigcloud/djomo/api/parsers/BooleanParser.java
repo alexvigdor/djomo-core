@@ -20,6 +20,11 @@ import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.base.BaseParserFilter;
 
+/**
+ * A functional interface for parsing boolean values; acts as a
+ * {@link com.bigcloud.djomo.api.ParserFilterFactory} producing filters
+ * that intercept the parser's parseBoolean lane.
+ */
 @FunctionalInterface
 public interface BooleanParser extends ParserFilterFactory {
 	boolean parseBoolean(Parser parser);

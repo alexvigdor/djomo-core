@@ -15,6 +15,12 @@
  *******************************************************************************/
 package com.bigcloud.djomo.api;
 
+/**
+ * A {@link VisitorFilterFactory} for filters that should only intercept
+ * visiting of a specific type or subtype.  {@link #newVisitorFilter(Class)}
+ * produces a filter that intercepts visits whose model type is assignable to
+ * the bounding type and passes through all other types.
+ */
 public interface VisitorTypedFilterFactory {
 	VisitorFilter newVisitorFilter(Class<?> boundingType);
 }

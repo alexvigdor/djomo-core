@@ -20,6 +20,10 @@ import java.util.Arrays;
 import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A visitor serializing a fixed, known set of fields in order; used for
+ * map-like models whose fields are predetermined.
+ */
 public abstract class FixedFieldVisitor {
 
 	public abstract void visitFields(Object obj, Visitor visitor);

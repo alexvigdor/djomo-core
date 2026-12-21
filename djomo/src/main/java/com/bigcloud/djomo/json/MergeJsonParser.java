@@ -24,6 +24,12 @@ import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.api.config.JsonParserConfig;
 
+/**
+ * A {@link JsonParser} that merges parsed JSON into an existing destination
+ * object, populating it in place rather than constructing new instances.  Used
+ * by the {@link com.bigcloud.djomo.Json} read overloads accepting a
+ * destination object.
+ */
 public class MergeJsonParser extends JsonParser {
 	public MergeJsonParser(Models context, Reader input, JsonParserConfig config, Object destination,
 			ParserFilterFactory... filters) {

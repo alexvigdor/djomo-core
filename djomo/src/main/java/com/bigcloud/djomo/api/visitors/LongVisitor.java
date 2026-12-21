@@ -20,6 +20,14 @@ import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 
+/**
+ * A visitor filter for long values.  These values flow through the
+ * dedicated visitLong visitor lane rather than the general two-argument
+ * {@code visit} hook, so a {@link com.bigcloud.djomo.api.visitors.ModelVisitor}
+ * does not see them; use this interface (or a
+ * {@link com.bigcloud.djomo.base.BaseVisitorFilter} that overrides
+ * visitLong) for filters that need to inspect or transform long values.
+ */
 @FunctionalInterface
 public interface LongVisitor extends VisitorFilterFactory {
 	void visitLong(long i, Visitor visitor);

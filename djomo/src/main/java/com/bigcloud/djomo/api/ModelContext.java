@@ -19,8 +19,15 @@ import java.lang.reflect.Type;
 
 import com.bigcloud.djomo.Models;
 
+/**
+ * Resolves and registers {@link Model} instances by java type. Serves as the
+ * context passed to Model constructors while models are being constructed, and
+ * provides access to the owning {@link com.bigcloud.djomo.Models} registry.
+ */
 public interface ModelContext {
 	<T> Model<T> get(Type type);
+
 	void set(Type type, Model<?> model);
+
 	Models models();
 }

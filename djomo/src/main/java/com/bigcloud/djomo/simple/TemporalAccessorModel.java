@@ -29,6 +29,11 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
 
+/**
+ * A model mapping {@link java.time.temporal.TemporalAccessor} types, parsing
+ * and writing values through the matching
+ * {@link com.bigcloud.djomo.api.TemporalType}.
+ */
 public class TemporalAccessorModel<T extends TemporalAccessor> extends BaseModel<T> {
 
 	final MethodHandle fromHandle;

@@ -32,6 +32,13 @@ import java.time.temporal.TemporalAccessor;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Describes a {@link java.time.temporal.TemporalAccessor} type in terms of a
+ * mutable, field-based {@link TemporalType.Builder}, allowing temporal values
+ * to be parsed and serialized generically across temporal types.  Provides
+ * standard constants for the supported temporal types and lookup by class with
+ * {@code typeOf(Class)}.
+ */
 public interface TemporalType<T extends TemporalAccessor> {
 
 	T from(Builder dateTime);

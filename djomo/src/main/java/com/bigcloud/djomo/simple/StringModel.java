@@ -20,6 +20,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link String} values to and from JSON strings.
+ */
 public class StringModel extends BaseModel<String> {
 
 	public StringModel(ModelContext context) {

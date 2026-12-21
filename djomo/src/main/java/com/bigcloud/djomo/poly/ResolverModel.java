@@ -27,6 +27,11 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.base.InstanceParser;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseModel} delegating parse behavior to a
+ * {@link com.bigcloud.djomo.Resolver} registered for the modeled interface or
+ * abstract type.
+ */
 public class ResolverModel<T> extends BaseModel<T> {
 	private final Resolver<T> resolver;
 	private final ModelContext context;

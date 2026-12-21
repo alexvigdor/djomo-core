@@ -24,6 +24,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseListModel;
 
+/**
+ * A {@link com.bigcloud.djomo.base.BaseListModel} for {@code int[]} values.
+ */
 public class IntArrayModel extends BaseListModel<int[]>{
 
 	public IntArrayModel(ModelContext context) {

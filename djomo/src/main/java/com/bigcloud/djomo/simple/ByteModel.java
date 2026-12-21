@@ -21,6 +21,9 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A model mapping {@link Byte} values to and from JSON numbers.
+ */
 public class ByteModel extends NumberModel<Byte> {
 
 	public ByteModel(Type type, ModelContext context) {

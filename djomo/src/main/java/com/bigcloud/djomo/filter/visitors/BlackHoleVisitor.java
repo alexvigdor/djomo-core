@@ -27,6 +27,11 @@ import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.api.VisitorFilter;
 
+/**
+ * A {@link com.bigcloud.djomo.api.VisitorFilter} that discards everything it
+ * visits, producing no output; useful for suppressing serialization of selected
+ * content.
+ */
 public class BlackHoleVisitor implements VisitorFilter{
 
 	@Override

@@ -23,6 +23,12 @@ import com.bigcloud.djomo.api.VisitorTypedFilterFactory;
 import com.bigcloud.djomo.base.BaseVisitorFilter;
 import com.bigcloud.djomo.internal.ConcreteType;
 
+/**
+ * A visitor filter for object models; intercepts the visitObject lane for the
+ * modeled type M, receiving the object, its
+ * {@link com.bigcloud.djomo.api.ObjectModel}, and the next visitor in the
+ * chain.  Use it to transform or replace objects of M during serialization.
+ */
 @FunctionalInterface
 public interface ObjectVisitor<M> extends VisitorFilterFactory, VisitorTypedFilterFactory {
 	void visitObject(M object, ObjectModel<M> model, Visitor visitor);

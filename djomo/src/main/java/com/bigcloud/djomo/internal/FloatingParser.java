@@ -19,6 +19,12 @@
 
 package com.bigcloud.djomo.internal;
 
+/**
+ * Shared support for parsing float and double values from characters with full
+ * precision, including subnormal, overflow, and underflow handling.  Used by
+ * {@link com.bigcloud.djomo.json.JsonParser} to produce correctly rounded
+ * floating point values.
+ */
 public class FloatingParser {
 	/**
 	 * This is the smallest non-negative number that has 19 decimal digits.

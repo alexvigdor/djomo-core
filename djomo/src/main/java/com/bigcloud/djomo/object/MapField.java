@@ -23,6 +23,10 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A {@link com.bigcloud.djomo.api.Field} backed by a key in a
+ * {@link java.util.Map}.
+ */
 public class MapField implements Field {
 	final Object name;
 	final Object key;

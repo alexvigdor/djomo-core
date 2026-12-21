@@ -22,6 +22,9 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@code char[]} values, represented as JSON strings.
+ */
 public class CharArrayModel extends BaseModel<char[]> {
 
 	public CharArrayModel(ModelContext context) {

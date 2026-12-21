@@ -15,6 +15,10 @@
  *******************************************************************************/
 package com.bigcloud.djomo.error;
 
+/**
+ * Thrown during annotation processing when a model class declares an invalid or
+ * conflicting filter, property, or remodel configuration.
+ */
 public class AnnotationException extends RuntimeException {
 	public AnnotationException(String string, Exception e) {
 		super(string, e);

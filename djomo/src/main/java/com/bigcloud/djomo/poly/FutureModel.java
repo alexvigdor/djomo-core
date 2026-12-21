@@ -27,6 +27,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.concurrent.Future}, converting to and from a
+ * completed {@link java.util.concurrent.CompletableFuture}.
+ */
 public class FutureModel<V> extends BaseModel<Future<V>> {
 	final Model<V> valueModel;
 

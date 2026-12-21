@@ -26,6 +26,10 @@ import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 import com.bigcloud.djomo.error.ModelException;
 
+/**
+ * Base model for types constructible from a Base64-encoded byte array via a
+ * constructor method, converting back with a toByteArray method.
+ */
 public class ByteArrayBasedModel<T> extends BaseModel<T> {
 	final MethodHandle constructor;
 	final MethodHandle toByteArray;

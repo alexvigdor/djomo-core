@@ -25,6 +25,10 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A {@link com.bigcloud.djomo.list.CollectionModel} for collections of
+ * strings, with optimized item visiting for random-access lists.
+ */
 public class StringCollectionModel<T extends Collection<String>> extends CollectionModel<T> {
 
 	public StringCollectionModel(Type type, ModelContext context, Supplier<T> constructor) {

@@ -21,6 +21,9 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * A model mapping {@link Integer} values to and from JSON numbers.
+ */
 public class IntegerModel extends NumberModel<Integer> {
 
 	public IntegerModel(Type type, ModelContext context) {

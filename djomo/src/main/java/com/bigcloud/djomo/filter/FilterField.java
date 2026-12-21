@@ -22,6 +22,11 @@ import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * Base {@link com.bigcloud.djomo.api.Field} for wrapping and filtering another
+ * field, delegating all operations to the wrapped field by default; subclasses
+ * override just the operations of interest.
+ */
 public abstract class FilterField implements Field, Cloneable {
 	protected Field field;
 

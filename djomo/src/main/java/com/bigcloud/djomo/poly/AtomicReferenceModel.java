@@ -25,6 +25,10 @@ import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 import com.bigcloud.djomo.base.BaseModel;
 
+/**
+ * A model mapping {@link java.util.concurrent.atomic.AtomicReference} to and
+ * from JSON values.
+ */
 public class AtomicReferenceModel<V> extends BaseModel<AtomicReference<V>> {
 	final Model<V> valueModel;
 

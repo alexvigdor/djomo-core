@@ -20,6 +20,12 @@ import java.util.Arrays;
 import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 
+/**
+ * Writer-side configuration for write operations: the NaN output policy and the
+ * set of {@link com.bigcloud.djomo.api.VisitorFilterFactory} instances applied
+ * to all writes.  Filters configured here run before filters passed ad-hoc as
+ * varargs to write methods.
+ */
 public class JsonWriterConfig {
 	private final NanOutputPolicy nanOutputPolicy;
 	private final VisitorFilterFactory[] visitorFilters;

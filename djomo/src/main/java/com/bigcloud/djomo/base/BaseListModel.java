@@ -23,6 +23,12 @@ import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.Parser;
 import com.bigcloud.djomo.api.Visitor;
 
+/**
+ * Base for models of list-like types: collections, arrays, and streams.  Holds
+ * the {@link com.bigcloud.djomo.api.Model} for list items and implements the
+ * {@link com.bigcloud.djomo.api.ListModel} conversion, visiting, and item
+ * parsing behavior in terms of that item model.
+ */
 public abstract class BaseListModel<T> extends BaseComplexModel<T> implements ListModel<T> {
 	final protected Model itemModel;
 

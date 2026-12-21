@@ -15,6 +15,9 @@
  *******************************************************************************/
 package com.bigcloud.djomo.error;
 
+/**
+ * Thrown when writing a field value into an object fails.
+ */
 public class SetFieldException extends ModelException {
 	private static final long serialVersionUID = 1786228500886259764L;
 

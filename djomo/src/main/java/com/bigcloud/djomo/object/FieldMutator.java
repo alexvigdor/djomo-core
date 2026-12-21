@@ -25,6 +25,10 @@ import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+/**
+ * Writes a field value into a target object using method handles or reflection,
+ * with type-specialized variants avoiding boxing for primitive fields.
+ */
 public interface FieldMutator<T> {
 	void set(Object target, T value);
 

@@ -56,12 +56,25 @@ import com.bigcloud.djomo.json.MergeJsonParser;
  * any read or write operation as varargs passed at the end of the method call.  They can also be wired into the Json object permanently
  * for full-time use by using a Json.JsonBuilder; it offers visit() and parse() methods for registering filters, and a scan() method for processing 
  * {@link Visit} and {@link Parse} annotations to construct filters.  The order of filters
- * matters; filters are invoked in the order they are added or declared.  Filters passed in as varargs to a read or write method are executed 
- * before filters that were attached to Json via a builder.
+ * matters; filters are invoked in the order they are added or declared.  Filters attached via a {@link JsonConfig} or builder are executed 
+ * before filters passed in as varargs to an individual read or write operation.
  * </p><p>
  * Json is a lightweight object that relies on an underlying {@link Models} object; you can share the same Models object across multiple Json
  * instances that have been configured with different filters. To add support for data types that don't work with djomo out of the box,
  * you can add a custom {@link ModelFactory} to the {@link Models} passed into the Json, or you can use Filters to apply custom logic to this Json.
+ * </p><p>
+ * Overall configuration, including default filters, is supplied via a {@link JsonConfig}, which bundles a {@link JsonParserConfig}
+ * and a {@link JsonWriterConfig}. The parser config carries a document size limit and the set of {@link ParserFilter}s applied to
+ * read operations; the writer config carries the NaN output policy and the set of {@link VisitorFilter}s applied to write operations.
+ * Two presets are provided: {@link JsonConfig#DEFAULT} limits input documents to 64 million characters and nesting depth to 1000
+ * on both parse and write (via {@link com.bigcloud.djomo.filter.parsers.LimitDepthParser} and
+ * {@link com.bigcloud.djomo.filter.visitors.LimitDepthVisitor}), and throws on NaN and Infinity output; {@link JsonConfig#UNBOUNDED}
+ * enforces no document size or depth limits for maximum speed with trusted input and output, and writes NaN and Infinity values as null.
+ * Custom configurations can be passed to the {@link Json} constructors or to {@link #builder(JsonConfig)}.
+ * </p><p>
+ * Note that all read methods consume only the first JSON object found in the provided input source. Trailing content after the
+ * end of that first JSON value is not parsed or validated, and the underlying source is not necessarily read to its end; if it
+ * matters to the caller that the input source be fully consumed beyond the end of the encountered JSON, that is on the caller to arrange.
  * </p>
  * 
  * @author Alex Vigdor
