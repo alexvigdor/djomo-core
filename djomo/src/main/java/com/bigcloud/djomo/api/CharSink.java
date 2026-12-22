@@ -13,24 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *******************************************************************************/
-package com.bigcloud.djomo.io;
+package com.bigcloud.djomo.api;
 
 /**
  * Callback sink receiving character output buffers from a JSON writer.  The
- * writer fills a shared buffer and calls {@link #next(int)} or
- * {@link #last(int)} to consume the specified number of characters from the
- * most recently buffered array.  The writer's close() calls {@link #close()}
- * after {@link #last(int)}, so sinks that wrap a closeable output resource
- * should close it there.
+ * writer fills a shared buffer and calls {@link #next(int)} to consume the
+ * specified number of characters from the most recently buffered array.  The
+ * appropriate idiom is {@code next()} followed by {@link #close()}: the
+ * writer's close() emits its remaining buffered characters with a final
+ * {@code next()}, then calls {@code close()}, so sinks that wrap a closeable
+ * output resource should close it there.
  */
-public interface CharSink {
+public interface CharSink extends AutoCloseable {
 	void buffer(char[] buffer);
 	// sink should consume len chars from buffer
 	void next(int len);
-	// sink should consume final len chars from buffer
-	void last(int len);
-	// sink should close its underlying output resource, if any; called by the
-	// writer's close() after last()
+	@Override
 	default void close() {
 	}
 }

@@ -18,6 +18,8 @@ package com.bigcloud.djomo.io;
 import java.io.IOException;
 import java.io.Writer;
 
+import com.bigcloud.djomo.api.CharSink;
+
 /**
  * {@link CharSink} adapter forwarding buffered characters to a
  * {@link java.io.Writer}, wrapping {@link java.io.IOException} in unchecked
@@ -38,15 +40,6 @@ public class WriterSink implements CharSink {
 
 	@Override
 	public void next(int len) {
-		try {
-			writer.write(buffer, 0, len);
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	@Override
-	public void last(int len) {
 		try {
 			writer.write(buffer, 0, len);
 		} catch (IOException e) {

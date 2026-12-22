@@ -17,14 +17,18 @@ package com.bigcloud.djomo.io;
 
 import java.util.Arrays;
 
+import com.bigcloud.djomo.api.CharSink;
+
 /**
  * A {@link CharSink} that accumulates the entire stream as a char array.
  *
  * <p>
- * Every chunk is copied out of the supplied buffer as it arrives. In particular the final
- * chunk is copied eagerly in {@link #last(int)}: the buffer is owned by the writing
- * {@link com.bigcloud.djomo.json.BaseJsonWriter} and is returned to the shared buffer
- * pool as soon as {@code last()} returns, so it must never be read after that point.
+ * Every chunk is copied out of the supplied buffer as it arrives, including the
+ * final chunk, which the writer delivers with a final {@code next()} before
+ * closing: the buffer is owned by the writing
+ * {@link com.bigcloud.djomo.json.BaseJsonWriter} and is returned to the shared
+ * buffer pool as soon as the writer is closed, so it must never be read after
+ * that point.
  * </p>
  */
 public class CharArraySink implements CharSink {
@@ -38,17 +42,8 @@ public class CharArraySink implements CharSink {
 
 	@Override
 	public void next(int len) {
-		append(len);
-	}
-
-	@Override
-	public void last(int len) {
-		// Copy eagerly; the buffer is recycled by the writer's buffer pool
-		// as soon as this call returns and must not be retained.
-		append(len);
-	}
-
-	private void append(int len) {
+		// Copy eagerly; the buffer may be recycled by the writer's buffer pool
+		// as soon as the writer is closed and must not be retained.
 		if (sunk == null) {
 			sunk = Arrays.copyOf(buffer, len);
 		} else {

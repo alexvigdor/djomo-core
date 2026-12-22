@@ -311,7 +311,7 @@ public class ReentrantJsonTest {
 
 	//
 	// The CharArraySink fix, in isolation: the sink must copy the final chunk out of the
-	// (pooled) buffer in last(); a pre-fix sink kept a lazy reference and read the buffer
+	// (pooled) buffer in next(); a pre-fix sink kept a lazy reference and read the buffer
 	// in toString(), which the writer's close() had already returned to the pool.
 	//
 
@@ -322,11 +322,11 @@ public class ReentrantJsonTest {
 		var sink = new CharArraySink();
 		sink.buffer(pair.io);
 		docA.getChars(0, docA.length(), pair.io, 0);
-		sink.last(docA.length()); // a writer's close() does this, then...
+		sink.next(docA.length()); // a writer's close() does this, then...
 		CharBufferPool.release(pair); // ...returns the pair to the pool
 		// the recycled buffer may now be owned by another consumer; stomp on it
 		Arrays.fill(pair.io, 'X');
-		assertEquals(sink.toString(), docA, "the sink must never read the buffer after last()");
+		assertEquals(sink.toString(), docA, "the sink must never read the buffer after next()");
 	}
 
 	//
@@ -405,13 +405,12 @@ public class ReentrantJsonTest {
 	}
 
 	//
-	// Utf8StreamSink.last() must release its pooled buffer exactly once: a repeated last()
-	// pre-fix both re-emitted the tail and put the same buffer in the pool twice (two
-	// concurrent owners).
+	// Utf8StreamSink.close() must release its pooled buffer exactly once: a repeated close()
+	// must not put the same buffer in the pool twice (two concurrent owners).
 	//
 
 	@Test
-	public void testSinkDoubleLastEmitsOnce() {
+	public void testSinkDoubleCloseEmitsOnce() {
 		onVirtual(() -> {
 			int before = ByteBufferPool.poolCount();
 			String doc = "a".repeat(10_000);
@@ -422,10 +421,11 @@ public class ReentrantJsonTest {
 			char[] chars = doc.toCharArray();
 			sink.buffer(chars);
 			sink.next(5_000);
-			sink.last(5_000);
-			assertEquals(ByteBufferPool.poolCount(), afterCtor + 1, "last() must return the buffer to the pool");
-			sink.last(5_000); // the pre-fix double-release
-			assertEquals(ByteBufferPool.poolCount(), afterCtor + 1, "a second last() must not release the buffer twice");
+			sink.next(5_000);
+			sink.close();
+			assertEquals(ByteBufferPool.poolCount(), afterCtor + 1, "close must return the buffer to the pool");
+			sink.close(); // idempotent
+			assertEquals(ByteBufferPool.poolCount(), afterCtor + 1, "a second close must not release the buffer twice");
 			assertEquals(new String(out.toByteArray(), StandardCharsets.UTF_8), doc, "the document must appear exactly once");
 			});
 	}

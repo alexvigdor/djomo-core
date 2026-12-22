@@ -18,9 +18,9 @@ package com.bigcloud.djomo.json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.ObjectModel;
+import com.bigcloud.djomo.api.CharSink;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.api.config.JsonWriterConfig;
-import com.bigcloud.djomo.io.CharSink;
 
 /**
  * A ModelVisitor that produces a serialized JSON representation of a Model

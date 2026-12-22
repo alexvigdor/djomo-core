@@ -118,56 +118,53 @@ public class Utf8Test {
 		return out.toString();
 	}
 
-	private static String sinkToString(String text, boolean last) throws IOException {
+	private static String sinkToString(String text) throws IOException {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		Utf8StreamSink sink = new Utf8StreamSink(baos);
 		char[] buf = text.toCharArray();
 		sink.buffer(buf);
-		if (last) {
-			sink.last(buf.length);
-		} else {
-			sink.next(buf.length);
-		}
+		sink.next(buf.length);
+		sink.close();
 		return decodeBytes(baos.toByteArray());
 	}
 
 	@Test
 	public void testBit15CharMidBuffer() throws IOException {
 		// U+8000 is a 3-byte char with bit 15 set; it must not swallow the 'a'.
-		Assert.assertEquals(sinkToString("耀a", false), "耀a");
+		Assert.assertEquals(sinkToString("耀a"), "耀a");
 	}
 
 	@Test
 	public void testBit15CharAtBufferEnd() throws IOException {
 		// A lone bit-15 char at the end of the chunk is written, not deferred to hi
 		// (and then dropped or combined with the neighbor of the next chunk).
-		Assert.assertEquals(sinkToString("가", false), "가");
+		Assert.assertEquals(sinkToString("가"), "가");
 	}
 
 	@Test
 	public void testBomWrite() throws IOException {
-		Assert.assertEquals(sinkToString("\uFEFF", false), "\uFEFF");
+		Assert.assertEquals(sinkToString("\uFEFF"), "\uFEFF");
 	}
 
 	@Test
 	public void testBit15Run() throws IOException {
-		Assert.assertEquals(sinkToString("耀가x", false), "耀가x");
+		Assert.assertEquals(sinkToString("耀가x"), "耀가x");
 	}
 
 	@Test
 	public void testBit15CharLast() throws IOException {
-		Assert.assertEquals(sinkToString("가", true), "가");
+		Assert.assertEquals(sinkToString("가"), "가");
 	}
 
 	@Test
 	public void testUnpairedHighMidBuffer() throws IOException {
 		// A lone high surrogate mid-buffer is substituted with U+FFFD; it must not eat 'a'.
-		Assert.assertEquals(sinkToString("\uD800a", false), "\uFFFDa");
+		Assert.assertEquals(sinkToString("\uD800a"), "\uFFFDa");
 	}
 
 	@Test
 	public void testLoneLowSurrogate() throws IOException {
-		Assert.assertEquals(sinkToString("\uDC00", false), "\uFFFD");
+		Assert.assertEquals(sinkToString("\uDC00"), "\uFFFD");
 	}
 
 	@Test
@@ -216,15 +213,14 @@ public class Utf8Test {
 	}
 
 	@Test
-	public void testLastFlushesDeferredHigh() throws IOException {
+	public void testCloseFlushesDeferredHigh() throws IOException {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		Utf8StreamSink sink = new Utf8StreamSink(baos);
 		char[] buf = { '\uD800' };
 		sink.buffer(buf);
 		sink.next(1);
-		// The document ends with the deferred high; last() must replace it.
-		sink.buffer(new char[0]);
-		sink.last(0);
+		// The document ends with the deferred high; close() must replace it.
+		sink.close();
 		Assert.assertEquals(decodeBytes(baos.toByteArray()), "\uFFFD");
 	}
 
@@ -235,7 +231,8 @@ public class Utf8Test {
 		Utf8StreamSink sink = new Utf8StreamSink(baos);
 		char[] buf = sample.toCharArray();
 		sink.buffer(buf);
-		sink.last(buf.length);
+		sink.next(buf.length);
+		sink.close();
 		Assert.assertEquals(decodeBytes(baos.toByteArray()), sample);
 	}
 

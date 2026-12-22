@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.UUID;
 
 import com.bigcloud.djomo.Models;
+import com.bigcloud.djomo.api.CharSink;
 import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.api.config.JsonWriterConfig;
@@ -36,13 +37,12 @@ import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
 import com.bigcloud.djomo.internal.DoublePrinter;
 import com.bigcloud.djomo.internal.FloatPrinter;
-import com.bigcloud.djomo.io.CharSink;
 
 /**
  * Base {@link com.bigcloud.djomo.api.Visitor} serializing object models to
  * JSON.  Applies the configured {@link com.bigcloud.djomo.api.VisitorFilter}
  * chain and NaN output policy, writing to a
- * {@link com.bigcloud.djomo.io.CharSink}.  Subclasses provide the concrete
+ * {@link com.bigcloud.djomo.api.CharSink}.  Subclasses provide the concrete
  * output formatting; see {@link JsonWriter} and {@link IndentingJsonWriter}.
  * <p>
  * Closing the writer emits the final buffered characters to the sink and closes
@@ -339,7 +339,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		if (!closed) {
 			closed = true;
 			try {
-				sink.last(pos);
+				sink.next(pos);
 				sink.close();
 			} finally {
 				CharBufferPool.release(buffers);

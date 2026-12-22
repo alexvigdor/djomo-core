@@ -21,6 +21,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteOrder;
 
+import com.bigcloud.djomo.api.CharSink;
 import com.bigcloud.djomo.internal.ByteBufferPool;
 
 /**
@@ -37,9 +38,9 @@ import com.bigcloud.djomo.internal.ByteBufferPool;
  *
  * <p>
  * The sink's internal UTF-8 buffer is drawn from a shared buffer pool. It is
- * returned to the pool when {@link #last(int)} completes, so a sink must not be
- * used after {@code last()}; repeated calls to {@code last()} are ignored.
- * Closing the sink closes the underlying output stream.
+ * returned to the pool when {@link #close()} completes, so a sink must not be
+ * used after closing; repeated calls to {@code close()} are ignored. Closing
+ * the sink closes the underlying output stream.
  */
 public class Utf8StreamSink implements CharSink {
 	private static final int BUF_LEN = 4096;
@@ -69,34 +70,6 @@ public class Utf8StreamSink implements CharSink {
 
 	@Override
 	public void next(int len) {
-		writeChunk(len, false);
-	}
-
-	@Override
-	public void last(int len) {
-		if (done) {
-			return;
-		}
-		done = true;
-		try {
-			writeChunk(len, true);
-		}
-		finally {
-			// Release the pooled buffer exactly once, even if writeChunk fails.
-			ByteBufferPool.release(utf8Buffer);
-		}
-	}
-
-	@Override
-	public void close() {
-		try {
-			out.close();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	private void writeChunk(int len, boolean isLast) {
 		try {
 			final var buf = buffer;
 			final var ubuf = utf8Buffer;
@@ -139,25 +112,47 @@ public class Utf8StreamSink implements CharSink {
 					}
 					return;
 				}
-				drainSlow(buf, ubuf, i, i, len, isLast);
+				drainSlow(buf, ubuf, i, i, len);
 				return;
 			}
-			drainSlow(buf, ubuf, 0, 0, len, isLast);
+			drainSlow(buf, ubuf, 0, 0, len);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
 	}
-	
-	private void drainSlow(char[] buf, byte[] ubuf, int cp, int up, int len, boolean isLast) throws IOException {
+
+	@Override
+	public void close() {
+		if (done) {
+			return;
+		}
+		done = true;
+		try {
+			if (hi != -1) {
+				// The deferred high surrogate never got a low half: U+FFFD.
+				try {
+					int up = writeReplacement(utf8Buffer, 0);
+					out.write(utf8Buffer, 0, up);
+				} catch (IOException e) {
+					throw new RuntimeException(e);
+				}
+			}
+		} finally {
+			// Release the pooled buffer exactly once, even if the flush fails.
+			ByteBufferPool.release(utf8Buffer);
+		}
+		try {
+			out.close();
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private void drainSlow(char[] buf, byte[] ubuf, int cp, int up, int len) throws IOException {
 		final var o = out;
 		if (hi != -1) {
 			if (len == 0) {
-				if (isLast) {
-					// The deferred high surrogate never got a low half: U+FFFD.
-					up = writeReplacement(ubuf, 0);
-					hi = -1;
-					o.write(ubuf, 0, up);
-				}
+				// The deferred high surrogate is flushed by close()
 				return;
 			}
 			int packed = resolveDeferredHigh(buf, ubuf);
@@ -207,10 +202,10 @@ public class Utf8StreamSink implements CharSink {
 				if ((c & 0xdc00) != 0xdc00 && cp < len && (buf[cp] & 0xfc00) == 0xdc00) {
 					// A high surrogate followed by a low surrogate: a real pair.
 					up = writeFourBytes(ubuf, up, (c << 10) + buf[cp++] + SUPP_OFFSET);
-				} else if ((c & 0xdc00) != 0xdc00 && cp == len && !isLast) {
+				} else if ((c & 0xdc00) != 0xdc00 && cp == len) {
 					// A high surrogate at the end of a chunk: defer it; the next
 					// chunk's leading low surrogate combines with it, or it is
-					// replaced with U+FFFD.
+					// replaced with U+FFFD by the next chunk or by close().
 					hi = c;
 				} else {
 					// Lone surrogate (unpaired high, or an unpaired low):
