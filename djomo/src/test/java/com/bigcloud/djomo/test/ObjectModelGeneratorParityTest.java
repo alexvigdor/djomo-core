@@ -235,10 +235,10 @@ public class ObjectModelGeneratorParityTest {
 	 */
 	@Test
 	public void testParseRoundTripParity() {
-		Json json = new Json();
 		String jsonText = "{\"a\":\"1\",\"ab\":\"2\",\"ac\":\"3\",\"xy\":\"4\",\"yz\":\"5\","
 				+ "\"abd\":\"6\",\"abcde\":\"7\",\"renamed\":\"8\"}";
 		for (Models models : List.of(new Models(), literalModels())) {
+			Json json = new Json(models);
 			PubBean bean = json.read(new StringReader(jsonText), PubBean.class);
 			Assert.assertEquals(bean.a, "1");
 			Assert.assertEquals(bean.ab, "2");

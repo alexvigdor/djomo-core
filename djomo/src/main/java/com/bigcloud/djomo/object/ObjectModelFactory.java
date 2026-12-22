@@ -66,6 +66,7 @@ public class ObjectModelFactory extends BaseModelFactory {
 							Method bm = bc.getDeclaredMethod("build");
 							if (bm != null && bm.getReturnType().equals(rawType) && bm.trySetAccessible()) {
 								builderMethod = method;
+								break;
 							}
 						} catch (NoSuchMethodException | SecurityException e1) {
 							continue;
@@ -78,6 +79,7 @@ public class ObjectModelFactory extends BaseModelFactory {
 							String name = method.getName();
 							if (method.getParameterCount() == 0 && name.equals("build") && method.trySetAccessible()) {
 								buildMethod = method;
+								break;
 							}
 						}
 					}
