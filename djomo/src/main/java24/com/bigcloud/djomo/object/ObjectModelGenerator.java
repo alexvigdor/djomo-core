@@ -68,6 +68,13 @@ final class ObjectModelGenerator {
 
 	private static final boolean IN_NATIVE_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 	private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
+	/**
+	 * The defining loader of this generator class. Generated classes reference
+	 * modeled types by binary name, resolved through this loader, so a modeled
+	 * type from a different loader is a distinct, incompatible class at runtime
+	 * and must never be referenced by name (see {@code doGenerate}).
+	 */
+	private static final ClassLoader GENERATOR_LOADER = LOOKUP.lookupClass().getClassLoader();
 
 	private static final ClassDesc CD_CHAR_SEQUENCE = ClassDesc.of("java.lang.CharSequence");
 	private static final ClassDesc CD_CHAR_ARRAY_SEQUENCE = ClassDesc.of("com.bigcloud.djomo.internal.CharArraySequence");
@@ -259,6 +266,17 @@ final class ObjectModelGenerator {
 
 		Class<?> parent = literalModel.getClass();
 		Class<?> rawType = base.getType();
+
+		// Generated classes reference the modeled type by binary name, resolved
+		// through this generator's loader. A type defined by a different loader
+		// is a distinct, incompatible class at runtime: name resolution would
+		// silently bind to whatever the generator's loader sees (possibly an
+		// unrelated same-named class), producing instances of the wrong class.
+		// Fall back to the literal model for such types, compared by loader
+		// reference equality.
+		if (rawType != null && rawType.getClassLoader() != GENERATOR_LOADER) {
+			return null;
+		}
 
 		Object[] parentArgs;
 		boolean emitBeanMaker = false;
