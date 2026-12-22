@@ -29,7 +29,14 @@ import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.StaticType;
 import com.bigcloud.djomo.api.ListModel;
+import com.bigcloud.djomo.api.Model;
+import com.bigcloud.djomo.api.config.JsonConfig;
 import com.bigcloud.djomo.base.InstanceParser;
+import com.bigcloud.djomo.internal.CharBufferPool;
+import com.bigcloud.djomo.io.Utf8StreamReader;
+import com.bigcloud.djomo.io.Utf8StreamSink;
+import com.bigcloud.djomo.json.JsonParser;
+import com.bigcloud.djomo.json.JsonWriter;
 
 public class StreamTest {
 	Models Models = new Models();
@@ -44,5 +51,48 @@ public class StreamTest {
 		var rt = Json.read(new ByteArrayInputStream(baos.toByteArray()), new StaticType<List<String>>() {
 		});
 		Assert.assertEquals(rt, orig);
+	}
+
+	/**
+		Proves that a single {@link JsonWriter} can serialize a stream of concatenated
+		objects, and a single {@link JsonParser} can read that stream back, using
+		{@link JsonParser#hasValue()} as the loop controller.  Each object is deliberately
+		several times larger than the shared IO buffer ({@link CharBufferPool#IO_BUFFER_SIZE}
+		chars), so the stream forces many writer buffer flushes and parser buffer refills,
+		including refills in the middle of individual objects.
+	 */
+	@Test
+	public void testSingleWriterReaderObjectStream() throws IOException {
+		final int objectCount = 200;
+		// filler large enough that each serialized object spans multiple IO buffers
+		final String filler = "x".repeat(20_000);
+
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		try (var writer = new JsonWriter(Models, new Utf8StreamSink(baos), JsonConfig.DEFAULT.writerConfig())) {
+			for (int i = 0; i < objectCount; i++) {
+				writer.visit(ImmutableModel.builder()
+						.name("obj-" + i + "-" + filler)
+						.count(i)
+						.enabled(i % 2 == 0)
+						.build());
+			}
+		}
+		byte[] bytes = baos.toByteArray();
+		// the stream must be big enough to exercise repeated buffer flushes and refills
+		Assert.assertTrue(bytes.length > CharBufferPool.IO_BUFFER_SIZE * 100,
+				"stream should span many IO buffer fills, was " + bytes.length + " bytes");
+		int count = 0;
+		Model<ImmutableModel> immutableModel = Models.get(ImmutableModel.class);
+		try (var parser = new JsonParser(Models, new Utf8StreamReader(new ByteArrayInputStream(bytes)),
+				JsonConfig.DEFAULT.parserConfig())) {
+			while (parser.hasValue()) {
+				ImmutableModel m = (ImmutableModel) parser.parse(immutableModel);
+				Assert.assertEquals(m.getName(), "obj-" + count + "-" + filler, "name mismatch at object " + count);
+				Assert.assertEquals(m.getCount(), count);
+				Assert.assertEquals(m.isEnabled(), count % 2 == 0);
+				count++;
+			}
+		}
+		Assert.assertEquals(count, objectCount);
 	}
 }

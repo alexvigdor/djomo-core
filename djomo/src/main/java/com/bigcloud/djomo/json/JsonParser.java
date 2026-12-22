@@ -89,6 +89,24 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		charArraySequence = new CharArraySequence(input);
 	}
 
+	public boolean hasValue() {
+		char[] buf = input;
+		int rp = readPosition;
+		while (true) {
+			int wp = inputLength;
+			for (; rp < wp; rp++) {
+				if (buf[rp] > 32) {
+					readPosition = rp;
+					return true;
+				}
+			}
+			if (!refill()) {
+				return false;
+			}
+			rp = 0;
+		}
+	}
+
 	@Override
 	public void close() {
 		if (!closed) {
