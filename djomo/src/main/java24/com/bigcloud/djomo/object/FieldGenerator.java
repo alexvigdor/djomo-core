@@ -107,6 +107,23 @@ final class FieldGenerator {
 				return null;
 			}
 
+			// Generated classes reference modeled types by binary name, resolved
+			// through the loader that defines the hidden class (the lookup's
+			// class's loader - typically this generator's own loader, since the
+			// DJOMO_LOOKUP fallback is the common path). A type defined by a
+			// child or sibling loader is a distinct, incompatible class at
+			// runtime: name resolution would silently bind to whatever the
+			// defining loader sees (possibly an unrelated same-named class),
+			// producing wrong-class instances or ClassCastException. Fall back
+			// to the reflective path, compared by loader reference equality.
+			ClassLoader definingLoader = targetLookup.lookupClass().getClassLoader();
+			if (!resolvesByName(sourceClass, definingLoader)
+					|| !resolvesByName(destClass, definingLoader)
+					|| !resolvesByName(fieldType, definingLoader)
+					|| !resolvesByName(writeType, definingLoader)) {
+				return null;
+			}
+
 			String pkg = targetLookup.lookupClass().getPackageName();
 			String genName = (pkg.isEmpty() ? "" : pkg + ".") + "DjomoField_"
 					+ sanitize(sourceClass.getSimpleName() + "_" + name);
@@ -284,6 +301,29 @@ final class FieldGenerator {
 			// Fall back cleanly on un-opened JPMS modules or non-accessible types
 			return null;
 		}
+	}
+
+	/**
+	 * True when {@code referenced} resolves by binary name through
+	 * {@code defining}: bootstrap and primitive types (null loader) and types
+	 * defined by an ancestor loader resolve to the same Class through normal
+	 * delegation, while types defined by a child or sibling loader resolve to
+	 * a different, incompatible Class.
+	 */
+	private static boolean resolvesByName(Class<?> referenced, ClassLoader defining) {
+		if (referenced == null) {
+			return false;
+		}
+		ClassLoader loader = referenced.getClassLoader();
+		if (loader == null) {
+			return true;
+		}
+		for (ClassLoader l = defining; l != null; l = l.getParent()) {
+			if (l == loader) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void initTemporalType(CodeBuilder cob, ClassDesc genDesc, int modelSlot) {

@@ -232,7 +232,7 @@ public class ObjectModelGeneratorCacheStressTest {
 	 */
 	@Test
 	public void testSameBinaryNameDifferentClassLoaders() throws Exception {
-		byte[] fixtureBytes = fixtureRecordBytes();
+		byte[] fixtureBytes = fixtureClassBytes(CacheProbeRecord.class);
 		String binaryName = CacheProbeRecord.class.getName();
 		Class<?> classA = new BinaryNameLoader(binaryName, fixtureBytes)
 				.loadClass(binaryName, true);
@@ -261,12 +261,48 @@ public class ObjectModelGeneratorCacheStressTest {
 	}
 
 	/**
-	 * The compiled bytes of the {@link CacheProbeRecord} fixture, as the
-	 * application loader sees them, for redefinition in test class loaders.
+	 * Scenario 3 (bean variant): the same cross-loader scenario for a bean
+	 * type, whose fields go through the JDK 24+ {@code FieldGenerator} rather
+	 * than the record maker path. The generated BeanField hidden classes must
+	 * never bind field access to another loader's same-named class.
 	 */
-	private static byte[] fixtureRecordBytes() throws Exception {
-		String resource = CacheProbeRecord.class.getName().replace('.', '/') + ".class";
-		try (InputStream in = CacheProbeRecord.class.getClassLoader()
+	@Test
+	public void testSameBinaryNameDifferentClassLoadersBean() throws Exception {
+		byte[] fixtureBytes = fixtureClassBytes(CacheProbeBean.class);
+		String binaryName = CacheProbeBean.class.getName();
+		Class<?> classA = new BinaryNameLoader(binaryName, fixtureBytes)
+				.loadClass(binaryName, true);
+		Class<?> classB = new BinaryNameLoader(binaryName, fixtureBytes)
+				.loadClass(binaryName, true);
+		Assert.assertNotEquals(classA, classB, "loaders must define distinct classes");
+		Assert.assertEquals(classA.getName(), binaryName);
+
+		Models models = new Models();
+		ObjectModel<?> modelA = model(models, classA);
+		ObjectModel<?> modelB = model(models, classB);
+		TreeSet<String> expectedKeys = new TreeSet<>(probeValues().keySet());
+		Assert.assertEquals(keys(modelA), expectedKeys, "model for bean loader A");
+		Assert.assertEquals(keys(modelB), expectedKeys, "model for bean loader B");
+
+		Map<String, Object> values = probeValues();
+		verifyRoundTrip(modelA, classA, values, "bean loader A");
+		verifyRoundTrip(modelB, classB, values, "bean loader B");
+		verifyRoundTrip(modelA, classA, values, "bean loader A recheck");
+		verifyRoundTrip(modelB, classB, values, "bean loader B recheck");
+
+		// The application loader's own copy must keep working as well.
+		ObjectModel<?> appModel = model(models, CacheProbeBean.class);
+		Assert.assertEquals(keys(appModel), expectedKeys, "model for app bean");
+		verifyRoundTrip(appModel, CacheProbeBean.class, values, "bean app copy");
+	}
+
+	/**
+	 * The compiled bytes of a fixture class, as the application loader sees
+	 * them, for redefinition in test class loaders.
+	 */
+	private static byte[] fixtureClassBytes(Class<?> fixture) throws Exception {
+		String resource = fixture.getName().replace('.', '/') + ".class";
+		try (InputStream in = fixture.getClassLoader()
 				.getResourceAsStream(resource)) {
 			Assert.assertNotNull(in, "fixture class resource not found: " + resource);
 			return in.readAllBytes();
