@@ -47,16 +47,38 @@ public class BeanField implements Field, Cloneable {
 	protected final FieldAccessor<?> accessor;
 	protected final FieldMutator<?> mutator;
 	protected final String name;
+	/**
+	 * The logical property name, as declared. This is what parsers pass to
+	 * {@link com.bigcloud.djomo.api.ObjectModel#getField(CharSequence)} and what
+	 * models use for field lookup and ordering.
+	 */
 	protected final Object key;
+	/**
+	 * The writer-facing representation of {@link #key}: the JSON-escaped form of
+	 * the logical name, pre-escaped via {@link SafeString} so the optimized JSON
+	 * writer can emit it without further escaping. Used only when visiting fields;
+	 * never used for lookup.
+	 */
+	protected final Object wkey;
 	protected final Model model;
 	protected final Annotation[] annotations;
+
+	/**
+	 * Returns the pre-escaped writer representation of a logical property name:
+	 * the JSON-escaped form when the name is a reasonably short string, the name
+	 * itself otherwise.
+	 */
+	private static Object writerKeyFor(Object key) {
+		return key instanceof String cs && cs.length() < 1000 ? SafeString.safeStringFor(cs) : key;
+	}
 
 	public BeanField(FieldAccessor<?> accessor, FieldMutator<?> mutator, String name, Model model,
 			Annotation... annotations) {
 		this.accessor = accessor;
 		this.mutator = mutator == null ? FieldMutator.noopFor(model.getType()) : mutator;
 		this.name = name;
-		this.key = name.length() < 1000 ? SafeString.safeStringFor(name) : name;
+		this.key = name;
+		this.wkey = writerKeyFor(name);
 		this.model = model;
 		this.annotations = annotations;
 	}
@@ -66,7 +88,8 @@ public class BeanField implements Field, Cloneable {
 		this.accessor = accessor;
 		this.mutator = mutator == null ? FieldMutator.noopFor(model.getType()) : mutator;
 		this.name = name;
-		this.key = (key instanceof String cs && cs.length() < 1000) ? SafeString.safeStringFor(cs) : key;
+		this.key = key;
+		this.wkey = writerKeyFor(key);
 		this.model = model;
 		this.annotations = annotations;
 	}
@@ -75,7 +98,8 @@ public class BeanField implements Field, Cloneable {
 		this.accessor = null;
 		this.mutator = FieldMutator.noopFor(model.getType());
 		this.name = name;
-		this.key = name.length() < 1000 ? SafeString.safeStringFor(name) : name;
+		this.key = name;
+		this.wkey = writerKeyFor(name);
 		this.model = model;
 		this.annotations = annotations;
 	}
@@ -84,7 +108,8 @@ public class BeanField implements Field, Cloneable {
 		this.accessor = null;
 		this.mutator = FieldMutator.noopFor(model.getType());
 		this.name = name;
-		this.key = (key instanceof String cs && cs.length() < 1000) ? SafeString.safeStringFor(cs) : key;
+		this.key = key;
+		this.wkey = writerKeyFor(key);
 		this.model = model;
 		this.annotations = annotations;
 	}
@@ -148,7 +173,7 @@ public class BeanField implements Field, Cloneable {
 		} catch (Throwable e) {
 			throw createGetException(source, e);
 		}
-		visitor.visitObjectField(key);
+		visitor.visitObjectField(wkey);
 		model.tryVisit(val, visitor);
 	}
 
@@ -210,7 +235,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			if (val == null) {
 				visitor.visitNull();
 			} else {
@@ -265,7 +290,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			if (val == null) {
 				visitor.visitNull();
 			} else {
@@ -317,7 +342,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			if (val == null) {
 				visitor.visitNull();
 			} else {
@@ -367,7 +392,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			visitor.visitDouble(val);
 		}
 
@@ -413,7 +438,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			visitor.visitFloat(val);
 		}
 
@@ -459,7 +484,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			visitor.visitLong(val);
 		}
 
@@ -505,7 +530,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			visitor.visitInt(val);
 		}
 
@@ -551,7 +576,7 @@ public class BeanField implements Field, Cloneable {
 			} catch (Throwable e) {
 				throw createGetException(source, e);
 			}
-			visitor.visitObjectField(key);
+			visitor.visitObjectField(wkey);
 			visitor.visitBoolean(val);
 		}
 

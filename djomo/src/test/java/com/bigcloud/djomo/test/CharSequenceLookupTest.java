@@ -52,13 +52,21 @@ public class CharSequenceLookupTest {
 		Assert.assertEquals(lookup.get("missing"), null);
 	}
 
-	@Test(expectedExceptions = IllegalArgumentException.class)
-	public void testBadLookupSet() {
-		new CharSequenceLookup<String>(Map.of("\nbad", "test"));
+	@Test
+	public void testControlCharKeySetAndGet() {
+		// control characters in keys are normalized to their 6-char unicode escape
+		// form,
+		// so they are storable and matchable like any other character
+		CharSequenceLookup<String> lookup = new CharSequenceLookup<String>(Map.of("\nbad", "test"));
+		Assert.assertEquals(lookup.get("\nbad"), "test");
+		Assert.assertEquals(lookup.get("\r\nbad"), null);
+		// the literal escape text aliases the control character, as documented
+		Assert.assertEquals(lookup.get("\\u000abad"), "test");
 	}
 
 	@Test
-	public void testBadLookupGet() {
+	public void testControlCharGetMiss() {
+		// a query whose control character diverges from the stored keys is a miss
 		var result = new CharSequenceLookup<String>(Map.of("bad", "test", "test", "bad")).get("\nbad");
 		Assert.assertNull(result);
 	}
@@ -80,7 +88,7 @@ public class CharSequenceLookupTest {
 	// Java identifiers may contain any unicode letter, so the lookup supports
 	// keys with characters outside the 32-126 range by matching them against
 	// their escape expansion; these tests exercise that, plus the ascii-miss
-	// and control-character (null) semantics around it.
+	// semantics around it.
 
 	@Test
 	public void testUnicodeKeySetAndGet() {

@@ -278,4 +278,65 @@ public class PropertyTests {
 		String str = json.toString(bnr);
 		Assert.assertEquals(str, "{\"\\n\\f\\t\\r\\b\\u0001\\u001f foo\\\\-\\\"bar\":\"val\"}");
 	}
+
+	// Round-trip tests for property names containing characters that require
+	// JSON escaping: quotes, backslashes, and control characters.
+
+	public static record QuoteNameRecord(@Property("foo\"bar") String foo) {
+	};
+
+	public static record BackslashNameRecord(@Property("foo\\bar") String foo) {
+	};
+
+	public static record ControlCharNameRecord(@Property("foo\n\t\u0001bar") String foo) {
+	};
+
+	@Test
+	public void testQuoteNameRoundTrip() {
+		QuoteNameRecord orig = new QuoteNameRecord("val");
+		String str = json.toString(orig);
+		var rt = json.fromString(str, QuoteNameRecord.class);
+		Assert.assertEquals(rt.foo(), "val");
+	}
+
+	@Test
+	public void testBackslashNameRoundTrip() {
+		BackslashNameRecord orig = new BackslashNameRecord("val");
+		String str = json.toString(orig);
+		var rt = json.fromString(str, BackslashNameRecord.class);
+		Assert.assertEquals(rt.foo(), "val");
+	}
+
+	@Test
+	public void testControlCharNameRoundTrip() {
+		ControlCharNameRecord orig = new ControlCharNameRecord("val");
+		String str = json.toString(orig);
+		var rt = json.fromString(str, ControlCharNameRecord.class);
+		Assert.assertEquals(rt.foo(), "val");
+	}
+
+	@Test
+	public void testBadNameRoundTrip() {
+		BadNameRecord orig = new BadNameRecord("val");
+		String str = json.toString(orig);
+		var rt = json.fromString(str, BadNameRecord.class);
+		Assert.assertEquals(rt.foo(), "val");
+	}
+
+	@Value
+	@Builder
+	public static class BadNameAliasClass {
+		@Property(value = "foo", alias = { "a\"b", "c\\d", "e\nf" })
+		String foo;
+	}
+
+	@Test
+	public void testBadNameAliasRoundTrip() {
+		BadNameAliasClass orig = BadNameAliasClass.builder().foo("val").build();
+		String str = json.toString(orig);
+		Assert.assertEquals(str, "{\"foo\":\"val\"}");
+		Assert.assertEquals(json.fromString("{\"a\\\"b\":\"val\"}", BadNameAliasClass.class).getFoo(), "val");
+		Assert.assertEquals(json.fromString("{\"c\\\\d\":\"val\"}", BadNameAliasClass.class).getFoo(), "val");
+		Assert.assertEquals(json.fromString("{\"e\\nf\":\"val\"}", BadNameAliasClass.class).getFoo(), "val");
+	}
 }

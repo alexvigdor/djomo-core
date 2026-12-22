@@ -27,22 +27,18 @@ import java.util.Map;
  * trie data structure to lookup a value with only a single traversal of the
  * characters in the key.
  * <p>
- * Keys may contain any character above decimal 126, such as the unicode letters
- * allowed in java identifiers. Each such character is normalized to its
- * 6-character {@code &#92;uXXXX} escape sequence so the trie itself only stores
- * the 32-126 range; lookups apply the same expansion to non-ascii characters in
- * the query without allocating. Control characters (decimal 0-31) cannot appear
- * in valid java names and are not supported: a key containing one fails
- * construction with {@link IllegalArgumentException}, and a query containing one
- * is a miss, returning null rather than failing.
+ * Keys may contain any character. Characters outside the 32-126 range - control
+ * characters (decimal 0-31) as well as characters above 126, such as the unicode
+ * letters allowed in java identifiers - are each normalized to their 6-character
+ * {@code &#92;uXXXX} escape sequence so the trie itself only stores the 32-126
+ * range; lookups apply the same expansion to characters outside that range in
+ * the query without allocating.
  * <p>
  * The lookup compares characters exactly, without unicode normalization: a
  * composed {@code é} does not match a decomposed {@code e} plus combining acute
  * accent. Note that a key containing the literal characters (backslash, u, and
  * four hex digits, the text of the escape above) normalize to the same form as
- * the key containing the actual é character, so the two alias each other; such
- * keys are outside the supported key space as backslash is not a valid java
- * identifier character.
+ * the key containing the actual escaped character, so the two alias each other.
  *
  * @author Alex Vigdor
  *
@@ -132,17 +128,14 @@ public class CharSequenceLookup<T> {
 		int size = 0;
 		for (int i = 0; i < csl; i++) {
 			char c = cs.charAt(i);
-			if (c < 32) {
-				throw new IllegalArgumentException("Character out of range for CharSequenceLookup " + c);
-			}
-			size += c > 126 ? 6 : 1;
+			size += (c < 32 || c > 126) ? 6 : 1;
 		}
 		char[] out = new char[size];
 		int o = 0;
 		final char[] hex = HEX;
 		for (int i = 0; i < csl; i++) {
 			char c = cs.charAt(i);
-			if (c <= 126) {
+			if (c >= 32 && c <= 126) {
 				out[o++] = c;
 			} else {
 				out[o++] = '\\';
@@ -246,12 +239,12 @@ public class CharSequenceLookup<T> {
 	 * to read and {@code end} the exclusive end of the window (absolute indices
 	 * into {@code buf} or {@code charAt} offsets into {@code cs}). Each node
 	 * compares the next character against its prefix, then selects a child; the
-	 * walk stops when the stream or the trie does. A character above 126 diverts
-	 * to {@link #getEscaped} to match its 6-character escape expansion, a stream
-	 * shorter than a node prefix diverts to {@link #getAsciiShortOrEscaped}, and
-	 * a control character returns null rather than failing: the unsigned
-	 * comparison of the child index catches both cases in one test, because a
-	 * negative index wraps above 94.
+	 * walk stops when the stream or the trie does. A character outside the 32-126
+	 * range diverts to {@link #getEscaped} to match its 6-character escape
+	 * expansion, and a stream shorter than a node prefix diverts to
+	 * {@link #getAsciiShortOrEscaped}. The unsigned comparison of the child
+	 * index catches both out-of-range cases in one test, because the negative
+	 * index of a control character wraps above 94.
 	 */
 	private T getAscii(final char[] buf, final CharSequence cs, int pos, final int end) {
 		CharSequenceLookup<T> node = this;
@@ -267,7 +260,7 @@ public class CharSequenceLookup<T> {
 				for (int pm = 0; pm < npl; pm++) {
 					final char c = buf != null ? buf[pos++] : cs.charAt(pos++);
 					if (np[pm] != c) {
-						return c > 126 ? getEscaped(buf, cs, pos - 1, end, node, pm) : null;
+						return c < 32 || c > 126 ? getEscaped(buf, cs, pos - 1, end, node, pm) : null;
 					}
 				}
 			}
@@ -279,7 +272,7 @@ public class CharSequenceLookup<T> {
 			final char c = buf != null ? buf[pos++] : cs.charAt(pos++);
 			final int idx = c - ' ';
 			if ((char) idx > 94) {
-				if (c > 126) {
+				if (c < 32 || c > 126) {
 					return getEscaped(buf, cs, pos - 1, end, node, npl);
 				}
 				return null;
@@ -292,8 +285,8 @@ public class CharSequenceLookup<T> {
 
 	private T getEscaped(final char[] buf, final CharSequence cs, int pos, final int end,
 			CharSequenceLookup<T> node, int pm) {
-		// Continues a lookup walk after a character above 126: at entry
-		// buf[pos] / cs.charAt(pos) is that character. The walk resumes by
+		// Continues a lookup walk after a character outside the 32-126 range: at
+		// entry buf[pos] / cs.charAt(pos) is that character. The walk resumes by
 		// emitting its 6-character escape expansion (backslash, u, four hex
 		// digits) one character at a time; step is how many have been emitted
 		// (0 when the next comparison needs a fresh character from the stream),
@@ -319,7 +312,7 @@ public class CharSequenceLookup<T> {
 					}
 					if (step == 0) {
 						c = buf != null ? buf[pos++] : cs.charAt(pos++);
-						if (c > 126) {
+						if (c < 32 || c > 126) {
 							raw = c;
 							step = 1;
 							c = '\\';
@@ -331,7 +324,7 @@ public class CharSequenceLookup<T> {
 				}
 			}
 
-			if (c < 32) {
+			if (c < 32 || c > 126) {
 				return null;
 			}
 			node = node.children[c - ' '];
@@ -342,7 +335,7 @@ public class CharSequenceLookup<T> {
 			}
 			if (step == 0) {
 				c = buf != null ? buf[pos++] : cs.charAt(pos++);
-				if (c > 126) {
+				if (c < 32 || c > 126) {
 					raw = c;
 					step = 1;
 					c = '\\';
@@ -357,10 +350,10 @@ public class CharSequenceLookup<T> {
 
 	/**
 	 * Lookup continuation when the remaining stream is shorter than the current
-	 * node's prefix, so the stored key extends past the query. A character above
-	 * 126 still diverts to {@link #getEscaped} because its 6-character
-	 * expansion can still match the prefix, but when the stream runs out the
-	 * result is null: the query ends before the stored key does.
+	 * node's prefix, so the stored key extends past the query. A character
+	 * outside the 32-126 range still diverts to {@link #getEscaped} because its
+	 * 6-character expansion can still match the prefix, but when the stream runs
+	 * out the result is null: the query ends before the stored key does.
 	 */
 	private T getAsciiShortOrEscaped(final char[] buf, final CharSequence cs, int pos, final int end,
 			CharSequenceLookup<T> node) {
@@ -369,7 +362,7 @@ public class CharSequenceLookup<T> {
 		while (pos < end) {
 			final char c = buf != null ? buf[pos++] : cs.charAt(pos++);
 			if (np[pm] != c) {
-				return c > 126 ? getEscaped(buf, cs, pos - 1, end, node, pm) : null;
+				return c < 32 || c > 126 ? getEscaped(buf, cs, pos - 1, end, node, pm) : null;
 			}
 			pm++;
 		}
