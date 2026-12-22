@@ -21,7 +21,7 @@ import java.io.Writer;
 /**
  * {@link CharSink} adapter forwarding buffered characters to a
  * {@link java.io.Writer}, wrapping {@link java.io.IOException} in unchecked
- * exceptions.
+ * exceptions.  Closing the sink closes the underlying writer.
  */
 public class WriterSink implements CharSink {
 	final Writer writer;
@@ -49,6 +49,15 @@ public class WriterSink implements CharSink {
 	public void last(int len) {
 		try {
 			writer.write(buffer, 0, len);
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	@Override
+	public void close() {
+		try {
+			writer.close();
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}

@@ -22,6 +22,8 @@ import java.io.StringReader;
 import java.io.Writer;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import com.bigcloud.djomo.annotation.Parse;
 import com.bigcloud.djomo.annotation.Visit;
@@ -36,12 +38,15 @@ import com.bigcloud.djomo.api.ParserFilterFactory;
 import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.base.AnnotationProcessor;
+import com.bigcloud.djomo.json.BaseJsonWriter;
 import com.bigcloud.djomo.io.CharArraySink;
+import com.bigcloud.djomo.io.CharSink;
 import com.bigcloud.djomo.io.Utf8StreamReader;
 import com.bigcloud.djomo.io.Utf8StreamSink;
 import com.bigcloud.djomo.io.WriterSink;
 import com.bigcloud.djomo.json.IndentingJsonWriter;
 import com.bigcloud.djomo.json.JsonParser;
+import com.bigcloud.djomo.json.JsonParserSpliterator;
 import com.bigcloud.djomo.json.JsonWriter;
 import com.bigcloud.djomo.json.MergeJsonParser;
 /**
@@ -72,9 +77,15 @@ import com.bigcloud.djomo.json.MergeJsonParser;
  * enforces no document size or depth limits for maximum speed with trusted input and output, and writes NaN and Infinity values as null.
  * Custom configurations can be passed to the {@link Json} constructors or to {@link #builder(JsonConfig)}.
  * </p><p>
- * Note that all read methods consume only the first JSON object found in the provided input source. Trailing content after the
- * end of that first JSON value is not parsed or validated, and the underlying source is not necessarily read to its end; if it
- * matters to the caller that the input source be fully consumed beyond the end of the encountered JSON, that is on the caller to arrange.
+ * The read, write, fromString and toString operations delegate to the {@link #newJsonParser} and {@link #newJsonWriter} helper
+ * methods, which are public so callers can acquire configured parsers and writers directly with per-operation filters; the caller
+ * is responsible for closing what it acquires.  Closing a parser closes its underlying source, and closing a writer closes its
+ * underlying output.
+ * </p><p>
+ * Stream handling: the read methods parse a single value, then close the source.  The readStream methods return a sequential
+ * {@link java.util.stream.Stream} that consumes the source fully; close the stream, for example with try-with-resources, which
+ * closes the parser and source.  With a bare {@link JsonParser}, how many values to parse is up to the owner; use
+ * {@link JsonParser#hasValue()} to detect the end of the stream.
  * </p>
  * 
  * @author Alex Vigdor
@@ -114,8 +125,108 @@ public class Json {
 		return models;
 	}
 
+	/**
+	 * Acquire a {@link JsonParser} that reads from the given character source,
+	 * using this Json's models and parser config.  The caller is responsible for
+	 * closing the returned parser; closing closes the underlying reader and
+	 * releases the parser's pooled buffers.
+	 */
+	public JsonParser newJsonParser(Reader reader, ParserFilterFactory... filters) {
+		return new JsonParser(models, reader, parserConfig, filters);
+	}
+
+	/**
+	 * Acquire a {@link JsonParser} that reads JSON from the given byte stream,
+	 * decoding it as UTF-8, using this Json's models and parser config.  The
+	 * caller is responsible for closing the returned parser; closing closes the
+	 * underlying stream and releases the parser's pooled buffers.
+	 */
+	public JsonParser newJsonParser(InputStream in, ParserFilterFactory... filters) {
+		return newJsonParser(new Utf8StreamReader(in), filters);
+	}
+
+	/**
+	 * Acquire a {@link JsonParser} that reads JSON from the given byte array,
+	 * decoding it as UTF-8, using this Json's models and parser config.  The
+	 * caller is responsible for closing the returned parser; closing releases
+	 * the parser's pooled buffers.
+	 */
+	public JsonParser newJsonParser(byte[] in, ParserFilterFactory... filters) {
+		return newJsonParser(new Utf8StreamReader(in), filters);
+	}
+
+	/**
+	 * Acquire a merge parser that populates the given destination object in place
+	 * rather than constructing new instances, using this Json's models and parser
+	 * config.  The caller is responsible for closing the returned parser; closing
+	 * closes the underlying reader and releases the parser's pooled buffers.
+	 */
+	public <D> JsonParser newJsonParser(Reader reader, D destination, ParserFilterFactory... filters) {
+		return new MergeJsonParser(models, reader, parserConfig, destination, filters);
+	}
+
+	/**
+	 * Acquire a writer that serializes objects to the given character sink as JSON,
+	 * using this Json's models and writer config.  The caller is responsible for
+	 * closing the returned writer; closing flushes the final characters to the sink,
+	 * closes the sink, and releases pooled buffers, and must not be skipped or the
+	 * JSON output will be incomplete.
+	 */
+	public BaseJsonWriter newJsonWriter(CharSink sink, VisitorFilterFactory... filters) {
+		return new JsonWriter(models, sink, visitorConfig, filters);
+	}
+
+	/**
+	 * Acquire an indenting writer that serializes objects to the given character
+	 * sink as pretty-printed JSON, using this Json's models and writer config.
+	 * The caller is responsible for closing the returned writer.
+	 */
+	public BaseJsonWriter newJsonWriter(CharSink sink, String indentChars, VisitorFilterFactory... filters) {
+		return new IndentingJsonWriter(models, sink, visitorConfig, indentChars, filters);
+	}
+
+	/**
+	 * Acquire a writer that serializes objects as JSON to the given writer, using
+	 * this Json's models and writer config.  The caller is responsible for closing
+	 * the returned writer; closing flushes the final characters, closes the
+	 * underlying writer, and releases pooled buffers.
+	 */
+	public BaseJsonWriter newJsonWriter(Writer writer, VisitorFilterFactory... filters) {
+		return newJsonWriter(new WriterSink(writer), filters);
+	}
+
+	/**
+	 * Acquire an indenting writer that serializes objects as pretty-printed JSON
+	 * to the given writer, using this Json's models and writer config.  The caller
+	 * is responsible for closing the returned writer.
+	 */
+	public BaseJsonWriter newJsonWriter(Writer writer, String indentChars, VisitorFilterFactory... filters) {
+		return newJsonWriter(new WriterSink(writer), indentChars, filters);
+	}
+
+	/**
+	 * Acquire a writer that serializes objects as JSON to the given byte stream,
+	 * using this Json's models and writer config.  The caller is responsible for
+	 * closing the returned writer; closing flushes the final characters, closes
+	 * the underlying stream, and releases pooled buffers.
+	 */
+	public BaseJsonWriter newJsonWriter(OutputStream out, VisitorFilterFactory... filters) {
+		return newJsonWriter(new Utf8StreamSink(out), filters);
+	}
+
+	/**
+	 * Acquire an indenting writer that serializes objects as pretty-printed JSON
+	 * to the given byte stream, using this Json's models and writer config.  The
+	 * caller is responsible for closing the returned writer.
+	 */
+	public BaseJsonWriter newJsonWriter(OutputStream out, String indentChars, VisitorFilterFactory... filters) {
+		return newJsonWriter(new Utf8StreamSink(out), indentChars, filters);
+	}
+
 	public Object read(Reader reader, ParserFilterFactory... filters) {
-		return read(reader, (Model) null, filters);
+		try (var parser = newJsonParser(reader, filters)) {
+			return parser.parse();
+		}
 	}
 
 	public <T> T read(Reader reader, Class<T> type, ParserFilterFactory... filters) {
@@ -135,18 +246,21 @@ public class Json {
 
 	public <T> T read(Reader reader, T destination, ParserFilterFactory... filters) {
 		if(destination == null) {
-			try (var parser = new JsonParser(models, reader, parserConfig, filters)) {
+			try (var parser = newJsonParser(reader)) {
 				return (T) parser.parse();
 			}
 		}
-		var m = models;
-		try (var parser = new MergeJsonParser(m, reader, parserConfig, destination, filters)) {
-			return (T) parser.parse(m.get(destination.getClass()));
+		try (var parser = newJsonParser(reader, destination, filters)) {
+			return (T) parser.parse(models.get(destination.getClass()));
 		}
 	}
 
 	private <T> T read(Reader reader, Model<T> definition, ParserFilterFactory... filters) {
-		try (JsonParser parser = new JsonParser(models, reader, parserConfig, filters)) {
+		return read(newJsonParser(reader, filters), definition);
+	}
+
+	private <T> T read(JsonParser parser, Model<T> definition) {
+		try (parser) {
 			if (definition == null) {
 				return (T) parser.parse();
 			}
@@ -155,85 +269,131 @@ public class Json {
 	}
 
 	public Object read(InputStream in, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, filters);
+		try (var parser = newJsonParser(in, filters)) {
+			return parser.parse();
 		}
 	}
 
 	public <T> T read(InputStream in, Class<T> type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return read(newJsonParser(in, filters), models.get(type));
 	}
 
 	public <T> T read(InputStream in, StaticType<T> type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return type.getStaticType().cast(read(newJsonParser(in, filters), models.get(type)));
 	}
 
 	public Object read(InputStream in, Type type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return read(newJsonParser(in, filters), models.get(type));
 	}
 
 	public <T> T read(InputStream in, T destination, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, destination, filters);
-		}
+		// the parser created below closes the Utf8StreamReader wrapper, so it cannot leak
+		return read(new Utf8StreamReader(in), destination, filters);
 	}
 
 	public Object read(byte[] in, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, filters);
+		try (var parser = newJsonParser(in, filters)) {
+			return parser.parse();
 		}
 	}
 
 	public <T> T read(byte[] in, Class<T> type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return read(newJsonParser(in, filters), models.get(type));
 	}
 
 	public <T> T read(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return type.getStaticType().cast(read(newJsonParser(in, filters), models.get(type)));
 	}
 
 	public Object read(byte[] in, Type type, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, type, filters);
-		}
+		return read(newJsonParser(in, filters), models.get(type));
 	}
 
 	public <T> T read(byte[] in, T destination, ParserFilterFactory... filters) {
-		try(var reader = new Utf8StreamReader(in)){
-			return read(reader, destination, filters);
-		}
+		// the parser created below closes the Utf8StreamReader wrapper, so it cannot leak
+		return read(new Utf8StreamReader(in), destination, filters);
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given character source
+	 * as objects of the given type.  Close the stream when done, for example with
+	 * try-with-resources; closing it closes the parser and source.  A malformed
+	 * value throws from the operation that encounters it, without closing the
+	 * stream.
+	 */
+	public <T> Stream<T> readStream(Reader reader, Class<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(reader, filters), models.get(type));
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given character source
+	 * as objects of the given static type; see {@link #readStream(Reader, Class,
+	 * com.bigcloud.djomo.api.ParserFilterFactory...)}.
+	 */
+	public <T> Stream<T> readStream(Reader reader, StaticType<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(reader, filters), models.get(type)).map(type.getStaticType()::cast);
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given byte stream,
+	 * decoded as UTF-8, as objects of the given type; see {@link #readStream(Reader,
+	 * Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
+	 */
+	public <T> Stream<T> readStream(InputStream in, Class<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(in, filters), models.get(type));
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given byte stream,
+	 * decoded as UTF-8, as objects of the given static type; see {@link
+	 * #readStream(Reader, Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
+	 */
+	public <T> Stream<T> readStream(InputStream in, StaticType<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(in, filters), models.get(type)).map(type.getStaticType()::cast);
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given byte array,
+	 * decoded as UTF-8, as objects of the given type; see {@link #readStream(Reader,
+	 * Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
+	 */
+	public <T> Stream<T> readStream(byte[] in, Class<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(in, filters), models.get(type));
+	}
+
+	/**
+	 * Read a sequential stream of all the JSON values in the given byte array,
+	 * decoded as UTF-8, as objects of the given static type; see {@link
+	 * #readStream(Reader, Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
+	 */
+	public <T> Stream<T> readStream(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
+		return readStream(newJsonParser(in, filters), models.get(type)).map(type.getStaticType()::cast);
+	}
+
+	private <T> Stream<T> readStream(JsonParser parser, Model<T> model) {
+		return StreamSupport.stream(new JsonParserSpliterator<T>(parser, model), false).onClose(parser::close);
 	}
 
 	public void write(Object data, Writer writer, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new WriterSink(writer), visitorConfig, filters)) {
+		try (var jw = newJsonWriter(writer, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, Writer writer, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new WriterSink(writer), visitorConfig, indentChars, filters)) {
+		try (var jw = newJsonWriter(writer, indentChars, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, VisitorFilterFactory... filters) {
-		try (var jw = new JsonWriter(models, new Utf8StreamSink(out), visitorConfig, filters)) {
+		try (var jw = newJsonWriter(out, filters)) {
 			jw.visit(data);
 		}
 	}
 
 	public void write(Object data, OutputStream out, String indentChars, VisitorFilterFactory... filters) {
-		try (var jw = new IndentingJsonWriter(models, new Utf8StreamSink(out), visitorConfig, indentChars, filters)) {
+		try (var jw = newJsonWriter(out, indentChars, filters)) {
 			jw.visit(data);
 		}
 	}
@@ -260,7 +420,7 @@ public class Json {
 
 	public String toString(Object data, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new JsonWriter(models, sink, visitorConfig, filters)) {
+		try (var jw = newJsonWriter(sink, filters)) {
 			jw.visit(data);
 		}
 		return sink.toString();
@@ -268,7 +428,7 @@ public class Json {
 
 	public String toString(Object data, String indent, VisitorFilterFactory... filters) {
 		var sink = new CharArraySink();
-		try (var jw = new IndentingJsonWriter(models, sink, visitorConfig, indent, filters)) {
+		try (var jw = newJsonWriter(sink, indent, filters)) {
 			jw.visit(data);
 		}
 		return sink.toString();

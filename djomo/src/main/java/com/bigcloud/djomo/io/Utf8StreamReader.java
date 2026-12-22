@@ -38,6 +38,9 @@ import com.bigcloud.djomo.internal.ByteBufferPool;
  * <p>{@link #read(char[], int, int)} requires at least one destination slot and never
  * returns 0 for len &gt; 0: it pulls from the underlying stream until it can deliver at
  * least one character or reaches EOF (-1).
+ *
+ * <p>Closing the reader closes the underlying byte stream when it was constructed over
+ * one, and returns the pooled buffer, so a reader cannot leak its stream or buffer.
  */
 public class Utf8StreamReader extends Reader {
 	private static final ValueLayout.OfLong LONG_LE =
@@ -348,11 +351,12 @@ public class Utf8StreamReader extends Reader {
 	}
 
 	@Override
-	public void close() {
+	public void close() throws IOException {
 		// Return the pooled buffer even when the stream has not reached EOF (the usual case
 		// for a reader positioned past the end of the document), and invalidate any pending
 		// window so a read after close can never touch a buffer that may already have been
-		// re-acquired by another reader.
+		// re-acquired by another reader.  Close the underlying byte stream as well, so the
+		// reader cannot leak it.
 		releaseBuffer();
 		eof = true;
 		pointer = limit;
@@ -360,5 +364,8 @@ public class Utf8StreamReader extends Reader {
 		leftoverCode = 0;
 		seqLen = 0;
 		trail = -1;
+		if (stream != null) {
+			stream.close();
+		}
 	}
 }

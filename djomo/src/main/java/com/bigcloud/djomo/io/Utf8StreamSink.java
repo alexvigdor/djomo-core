@@ -39,6 +39,7 @@ import com.bigcloud.djomo.internal.ByteBufferPool;
  * The sink's internal UTF-8 buffer is drawn from a shared buffer pool. It is
  * returned to the pool when {@link #last(int)} completes, so a sink must not be
  * used after {@code last()}; repeated calls to {@code last()} are ignored.
+ * Closing the sink closes the underlying output stream.
  */
 public class Utf8StreamSink implements CharSink {
 	private static final int BUF_LEN = 4096;
@@ -83,6 +84,15 @@ public class Utf8StreamSink implements CharSink {
 		finally {
 			// Release the pooled buffer exactly once, even if writeChunk fails.
 			ByteBufferPool.release(utf8Buffer);
+		}
+	}
+
+	@Override
+	public void close() {
+		try {
+			out.close();
+		} catch (IOException e) {
+			throw new RuntimeException(e);
 		}
 	}
 

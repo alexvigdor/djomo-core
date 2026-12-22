@@ -68,7 +68,7 @@ public class StreamTest {
 		final String filler = "x".repeat(20_000);
 
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		try (var writer = new JsonWriter(Models, new Utf8StreamSink(baos), JsonConfig.DEFAULT.writerConfig())) {
+		try (var writer = Json.newJsonWriter(baos)) {
 			for (int i = 0; i < objectCount; i++) {
 				writer.visit(ImmutableModel.builder()
 						.name("obj-" + i + "-" + filler)

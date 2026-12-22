@@ -17,6 +17,7 @@ package com.bigcloud.djomo.test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Map;
 
 import org.testng.annotations.Test;
 
@@ -41,5 +42,21 @@ public class BufferOverflowTest {
 		};
 		Json json = new Json();
 		json.read(endlessStringStream);
+	}
+
+	@Test(expectedExceptions = ModelException.class)
+	public void endlessControlCharStreamTest() throws IOException {
+		// a stream of endless control characters never delivers a token; hasValue
+		// must give up after SEEK_LIMIT skipped characters rather than spin forever
+		InputStream endlessControlChars = new InputStream() {
+			@Override
+			public int read() throws IOException {
+				return 1;
+			}
+		};
+		Json json = new Json();
+		try (var stream = json.readStream(endlessControlChars, Map.class)) {
+			stream.toList();
+		}
 	}
 }

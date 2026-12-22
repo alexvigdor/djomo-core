@@ -44,6 +44,12 @@ import com.bigcloud.djomo.io.CharSink;
  * chain and NaN output policy, writing to a
  * {@link com.bigcloud.djomo.io.CharSink}.  Subclasses provide the concrete
  * output formatting; see {@link JsonWriter} and {@link IndentingJsonWriter}.
+ * <p>
+ * Closing the writer emits the final buffered characters to the sink and closes
+ * the sink, which closes the underlying output resource (writer or stream) if
+ * the sink wraps one; closing is idempotent and must not be skipped, or the
+ * JSON output will be incomplete.
+ * </p>
  */
 public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseable {
 	public static final int BUF_LEN = CharBufferPool.IO_BUFFER_SIZE;
@@ -334,6 +340,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 			closed = true;
 			try {
 				sink.last(pos);
+				sink.close();
 			} finally {
 				CharBufferPool.release(buffers);
 			}

@@ -40,23 +40,26 @@ import com.bigcloud.djomo.internal.FloatingParser;
 import com.bigcloud.djomo.io.DocLimitingReader;
 
 /**
- * Streaming JSON parser reading a single JSON value (object, array, or scalar)
+ * Streaming JSON parser reading JSON values (objects, arrays, or scalars)
  * from a {@link java.io.Reader}, applying the document size limit and the
- * configured {@link com.bigcloud.djomo.api.ParserFilter} chain.  Like all
- * {@link com.bigcloud.djomo.Json} read operations, only the first JSON value
- * in the source is consumed; trailing content is ignored and the source is not
- * necessarily read to its end.
+ * configured {@link com.bigcloud.djomo.api.ParserFilter} chain.
+ * <p>
+ * Closing the parser closes the underlying reader, without reading further
+ * than the last buffer refill.  With a bare parser, how many values to parse
+ * is up to the owner; use {@link #hasValue()} to drive a loop and detect the
+ * end of the stream.
+ * </p>
  */
 public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	// Scale to 9 digits: index 0 (0 digits) to index 9 (9 digits)
 	private static final int[] SCALE = { 0, 100_000_000, 10_000_000, 1_000_000, 100_000, 10_000, 1_000, 100, 10, 1 };
 
 	/**
-	 * Limit on how many consecutive non-token characters (whitespace or ',')
-	 * {@link #seekChar(char[], char)} will skip before giving up and throwing a
-	 * {@link ModelException}. A stream consisting only of non-token characters (for
-	 * example, a maliciously endless input) would otherwise pin {@code seekChar()}
-	 * forever.
+	 * Limit on how many consecutive non-token characters (whitespace or control
+	 * characters) {@link #seekChar(char[], char)} and {@link #hasValue()} will skip
+	 * before giving up and throwing a {@link ModelException}. A stream consisting
+	 * only of non-token characters (for example, a maliciously endless input) would
+	 * otherwise pin those methods forever.
 	 */
 	private static final int SEEK_LIMIT = 10_000;
 
@@ -89,9 +92,18 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		charArraySequence = new CharArraySequence(input);
 	}
 
+	/**
+	 * Return true if another JSON value is available in the stream, or false if
+	 * the end of the stream has been reached.  Use this to drive a loop that
+	 * parses multiple values sequentially from a single open parser; leading
+	 * whitespace separators between values are skipped.  Throws a {@link
+	 * ModelException} if the source provides only non-token characters without
+	 * end.
+	 */
 	public boolean hasValue() {
 		char[] buf = input;
 		int rp = readPosition;
+		int limit = SEEK_LIMIT;
 		while (true) {
 			int wp = inputLength;
 			for (; rp < wp; rp++) {
@@ -99,6 +111,10 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 					readPosition = rp;
 					return true;
 				}
+			}
+			// no token in this buffer; account for the characters skipped
+			if ((limit -= wp) < 0) {
+				throw new ModelException("No token found after " + SEEK_LIMIT + " characters");
 			}
 			if (!refill()) {
 				return false;
@@ -111,7 +127,13 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	public void close() {
 		if (!closed) {
 			closed = true;
-			CharBufferPool.release(buffers);
+			try {
+				source.close();
+			} catch (IOException e) {
+				throw new ModelException("Error closing input source", e);
+			} finally {
+				CharBufferPool.release(buffers);
+			}
 		}
 	}
 
