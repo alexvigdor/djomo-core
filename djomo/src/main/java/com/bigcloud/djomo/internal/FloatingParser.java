@@ -249,20 +249,26 @@ public class FloatingParser {
 		int index = offset;
 		char ch = str[index];
 
+		// All reads below stay within [offset, endIndex): a token that ends exactly
+		// at the end of the backing array must not read out of bounds.
 		// Parse optional minus sign
 		// -------------------
 		final boolean isNegative = ch == '-';
 		if (isNegative) {
-			ch = str[++index];
+			ch = ++index < endIndex ? str[index] : 0;
 		}
 
 		// Parse optional leading zero
 		// ---------------------------
 		final boolean hasLeadingZero = ch == '0';
 		if (hasLeadingZero) {
-			ch = str[++index];
-			if (ch == '0') {
-				throw new NumberFormatException(new String(str, offset, length));
+			if (++index < endIndex) {
+				ch = str[index];
+				if (ch == '0') {
+					throw new NumberFormatException(new String(str, offset, length));
+				}
+			} else {
+				ch = 0; // the token is a lone "0" ending the array
 			}
 		}
 
@@ -310,10 +316,10 @@ public class FloatingParser {
 		// ---------------------
 		int expNumber = 0;
 		if ((ch | 0x20) == 'e') {// equals ignore case
-			ch = str[++index];
+			ch = ++index < endIndex ? str[index] : 0;
 			boolean isExponentNegative = ch == '-';
 			if (isExponentNegative || ch == '+') {
-				ch = str[++index];
+				ch = ++index < endIndex ? str[index] : 0;
 			}
 			illegal |= !((char) (ch - '0') < 10);
 			do {
@@ -321,7 +327,11 @@ public class FloatingParser {
 				if (expNumber < MAX_EXPONENT_NUMBER) {
 					expNumber = 10 * expNumber + ch - '0';
 				}
-				ch = str[++index];
+				if (++index >= endIndex) {
+					ch = 0;
+					break;
+				}
+				ch = str[index];
 			} while ((char) (ch - '0') < 10 && index < endIndex);
 			if (isExponentNegative) {
 				expNumber = -expNumber;

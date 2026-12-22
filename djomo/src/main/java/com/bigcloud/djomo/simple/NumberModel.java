@@ -33,12 +33,23 @@ import com.bigcloud.djomo.internal.FloatingParser;
 public class NumberModel<N extends Number> extends BaseModel<N> {
 
 	/**
-	 * Maximum number of decimal digits that a floating point token may contain
-	 * and still be parsed as a double.  A double has at most 17 significant
-	 * decimal digits, so tokens with more digits than this cannot be held
-	 * exactly; they are parsed as {@link BigDecimal} to preserve full precision.
+	 * Maximum length, in characters, of a floating point token that is parsed as
+	 * a double.  Tokens longer than this threshold are parsed as {@link
+	 * BigDecimal} to preserve their exact decimal value.
+	 * <p>
+	 * A double holds at most 17 significant decimal digits, so any floating point
+	 * token carrying more precision than that is rounded to the nearest
+	 * representable double when parsed as a double.  That rounding is the greatest
+	 * fidelity a double can provide: the parsed value is the correctly rounded
+	 * nearest double, identical to what {@link Double#parseDouble(String)} and
+	 * {@link BigDecimal#doubleValue()} produce.  Preserving the exact decimal
+	 * value of high-precision tokens requires a {@link BigDecimal}, which is what
+	 * happens above this threshold and whenever a value overflows or underflows a
+	 * double (see {@link #parseFloatingChars}).
 	 */
 	private static final int MAX_DOUBLE_DIGITS = 40;
+
+	private static final String INFINITY = "Infinity";
 
 	private static final BigInteger INT_MIN = BigInteger.valueOf(Integer.MIN_VALUE);
 	private static final BigInteger INT_MAX = BigInteger.valueOf(Integer.MAX_VALUE);
@@ -93,9 +104,10 @@ public class NumberModel<N extends Number> extends BaseModel<N> {
 	 * int, a long, or, when the value is too large for a long, a
 	 * {@link BigInteger}.</li>
 	 * <li>If the token contains other characters (decimal point, exponent,
-	 * NaN, Infinity), its length determines whether it can be represented as a
-	 * double; if it carries more precision than a double can hold, it is parsed
-	 * as a {@link BigDecimal}.</li>
+	 * NaN, Infinity), it is parsed as the nearest representable double; tokens
+	 * longer than {@link #MAX_DOUBLE_DIGITS} characters, or whose value
+	 * overflows or underflows a double, are parsed as a {@link BigDecimal} to
+	 * preserve the exact value.</li>
 	 * </ul>
 	 */
 	@Override
@@ -202,32 +214,47 @@ public class NumberModel<N extends Number> extends BaseModel<N> {
 
 	/**
 	 * Parse a token containing non-integer characters (decimal point, exponent,
-	 * NaN, Infinity, or other content) as precisely as can be represented with
-	 * the digit count of the token.
+	 * NaN, Infinity, or other content) as precisely as a double can represent it:
+	 * the correctly rounded nearest double.  Tokens longer than {@link
+	 * #MAX_DOUBLE_DIGITS} characters, or whose value underflows or overflows a
+	 * double, are parsed as {@link BigDecimal} to preserve the exact value.
 	 */
 	private static Number parseFloatingChars(char[] buf, int start, int end) {
-		int digits = countDigits(buf, start, end);
-		if (digits > MAX_DOUBLE_DIGITS) {
-			// too many digits to hold exactly in a double
-			return new BigDecimal(buf, start, end - start);
+		int len = end - start;
+		if (len > MAX_DOUBLE_DIGITS) {
+			// the token cannot be held distinctly in a double; preserve it exactly
+			return new BigDecimal(buf, start, len);
 		}
-		double val = FloatingParser.parseNumber(buf, start, end - start);
-		if(val == 0 && digits > 1 || Double.isInfinite(val) && digits > 0) {
-			// possible exponent overflow
-			return new BigDecimal(buf, start, end - start);
+		double val = FloatingParser.parseNumber(buf, start, len);
+		if (val == 0 && len > 1 || Double.isInfinite(val) && !isInfinityLiteral(buf, start, end)) {
+			// exponent underflow or overflow; preserve the exact value
+			return new BigDecimal(buf, start, len);
 		}
 		return Double.valueOf(val);
 	}
 
-	private static int countDigits(char[] buf, int start, int end) {
-		int digits = 0;
-		for (int i = start; i < end; i++) {
-			char c = buf[i];
-			if (c >= '0' && c <= '9') {
-				digits++;
+	/**
+	 * Whether the token is the literal "Infinity" or "-Infinity", which {@link
+	 * FloatingParser} parses to an infinite value without overflow.
+	 */
+	private static boolean isInfinityLiteral(char[] buf, int start, int end) {
+		int len = end - start;
+		int i = start;
+		if (len == INFINITY.length() + 1) {
+			if (buf[start] != '-') {
+				return false;
+			}
+			i = start + 1;
+			len = INFINITY.length();
+		} else if (len != INFINITY.length()) {
+			return false;
+		}
+		for (int j = 0; j < len; j++) {
+			if (buf[i + j] != INFINITY.charAt(j)) {
+				return false;
 			}
 		}
-		return digits;
+		return true;
 	}
 
 	/**
@@ -307,25 +334,15 @@ public class NumberModel<N extends Number> extends BaseModel<N> {
 		return result;
 	}
 
+	/**
+	 * Generic path for arbitrary {@link CharSequence} tokens.  Materializes the
+	 * token and delegates to {@link #parseFloatingChars} so that both paths apply
+	 * identical parsing.  The string and char[] allocation only occurs when a
+	 * filter converts tokens away from {@link CharArraySequence}.
+	 */
 	private static Number parseFloatingSequence(CharSequence seq) {
-		int digits = 0;
-		for (int i = 0; i < seq.length(); i++) {
-			char c = seq.charAt(i);
-			if (c >= '0' && c <= '9') {
-				digits++;
-			}
-		}
-		if (digits > MAX_DOUBLE_DIGITS) {
-			// too many digits to hold exactly in a double
-			return new BigDecimal(seq.toString());
-		}
-		String ns = seq.toString();
-		double val = Double.parseDouble(ns);
-		if(val == 0 && digits > 1 || Double.isInfinite(val) && digits > 0) {
-			// possible exponent overflow
-			return new BigDecimal(ns);
-		}
-		return Double.valueOf(val);
+		char[] chars = seq.toString().toCharArray();
+		return parseFloatingChars(chars, 0, chars.length);
 	}
 
 	/**

@@ -27,6 +27,7 @@ import org.testng.annotations.Test;
 import com.bigcloud.djomo.Json;
 import com.bigcloud.djomo.api.NanOutputPolicy;
 import com.bigcloud.djomo.base.BaseParserFilter;
+import com.bigcloud.djomo.internal.FloatingParser;
 
 public class NumberTest {
 	Json json = new Json();
@@ -199,6 +200,74 @@ public class NumberTest {
 		Assert.assertEquals(n, new BigDecimal(sample));
 		// short floating point tokens remain doubles
 		Assert.assertEquals(json.fromString("1.234e-0", Number.class), Double.valueOf(1.234));
+	}
+
+	@Test
+	public void testFloatingParserExactLengthBuffers() {
+		// FloatingParser must not read beyond the end of the token: tokens that
+		// end exactly at the end of the backing array must parse (or fail
+		// cleanly), never throw ArrayIndexOutOfBoundsException
+		char[] exp = "1e5".toCharArray();
+		Assert.assertEquals(FloatingParser.parseNumber(exp, 0, exp.length), 1e5);
+		char[] negExp = "-1.5e-3".toCharArray();
+		Assert.assertEquals(FloatingParser.parseNumber(negExp, 0, negExp.length), -1.5e-3);
+		char[] zero = "0".toCharArray();
+		Assert.assertEquals(FloatingParser.parseNumber(zero, 0, zero.length), 0.0);
+		for (String malformed : new String[] { "-", "1e", "1e-", "1e+" }) {
+			char[] buf = malformed.toCharArray();
+			try {
+				FloatingParser.parseNumber(buf, 0, buf.length);
+				Assert.fail("expected NumberFormatException for " + malformed);
+			} catch (NumberFormatException expected) {
+			}
+		}
+	}
+
+	@Test
+	public void testFloatingParserCorrectRounding() {
+		// the double path must produce the nearest representable double, matching
+		// exact BigDecimal conversion
+		String[] tokens = {
+				"1.00000000000000000000000000000000000000000000001",
+				"0.1", "0.2", "0.3",
+				"9007199254740993",
+				"1.7976931348623157e308",
+				"2.2250738585072011e-308",
+				"4.9e-324",
+				"1e-320",
+				"1e309",
+				"7.2057594037927933e+16" };
+		for (String tok : tokens) {
+			char[] buf = tok.toCharArray();
+			Assert.assertEquals(FloatingParser.parseNumber(buf, 0, buf.length),
+					new BigDecimal(tok).doubleValue(), tok);
+		}
+	}
+
+	@Test
+	public void testFloatingPathParity() {
+		// the char[] fast path and the generic CharSequence path must produce
+		// identical results (and identical failures) for the same tokens
+		StringSeqFilter filter = new StringSeqFilter();
+		String[] tokens = {
+				"1.5", "-0.0", "0.0", "0.1", "1.234e-0", "4.9e-324",
+				"1e-400", "1e400", "1e309", "-1e-1000",
+				"005060939071436", "+1.5", "1e", "-" };
+		for (String tok : tokens) {
+			Object direct;
+			Object filtered;
+			try {
+				direct = json.fromString(tok, Number.class);
+			} catch (Exception e) {
+				direct = e.getClass();
+			}
+			try {
+				filtered = json.fromString(tok, Number.class, filter);
+			} catch (Exception e) {
+				filtered = e.getClass();
+			}
+			Assert.assertEquals(filtered, direct, tok);
+		}
 	}
 
 	@Test
