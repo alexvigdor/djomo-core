@@ -47,8 +47,8 @@ public abstract class BaseParser implements Parser {
 	}
 
 	@Override
-	public Object parse(Model definition) {
-		return definition.parse(parser);
+	public <T> T parse(Model<T> model) {
+		return model.parse(parser);
 	}
 
 	protected Object objectMaker(ObjectModel definition) {

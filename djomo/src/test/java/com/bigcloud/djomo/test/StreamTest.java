@@ -86,7 +86,7 @@ public class StreamTest {
 		try (var parser = new JsonParser(Models, new Utf8StreamReader(new ByteArrayInputStream(bytes)),
 				JsonConfig.DEFAULT.parserConfig())) {
 			while (parser.hasValue()) {
-				ImmutableModel m = (ImmutableModel) parser.parse(immutableModel);
+				ImmutableModel m = parser.parse(immutableModel);
 				Assert.assertEquals(m.getName(), "obj-" + count + "-" + filler, "name mismatch at object " + count);
 				Assert.assertEquals(m.getCount(), count);
 				Assert.assertEquals(m.isEnabled(), count % 2 == 0);

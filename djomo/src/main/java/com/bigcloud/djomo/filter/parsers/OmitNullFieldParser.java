@@ -59,7 +59,7 @@ public class OmitNullFieldParser extends BaseParserFilter {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		if (type.isAssignableFrom(model.getType())) {
 			model = omitModels.getFilteredObjectModel(model);
 		}

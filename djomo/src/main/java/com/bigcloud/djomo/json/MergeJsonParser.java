@@ -65,7 +65,7 @@ public class MergeJsonParser extends JsonParser {
 	}
 
 	@Override
-	public Field parseObjectField(ObjectModel model, CharSequence field) {
+	public <T> Field parseObjectField(ObjectModel<T> model, CharSequence field) {
 		Field f = super.parseObjectField(model, field);
 		Object o = object;
 		if (f == null || o == null) {
@@ -77,7 +77,7 @@ public class MergeJsonParser extends JsonParser {
 	}
 
 	@Override
-	public Object parseList(ListModel definition) {
+	public <T> T parseList(ListModel<T> definition) {
 		var ls = list;
 		list = mergeDestination;
 		mergeDestination = null;
@@ -87,7 +87,7 @@ public class MergeJsonParser extends JsonParser {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel definition) {
+	public <T> T parseObject(ObjectModel<T> definition) {
 		var ro = object;
 		object = mergeDestination;
 		mergeDestination = null;

@@ -42,7 +42,7 @@ public class FilterFieldObjectModels {
 	}
 
 	@SuppressWarnings("unchecked")
-	public ObjectModel getFilteredObjectModel(ObjectModel model) {
+	public <T> ObjectModel<T> getFilteredObjectModel(ObjectModel<T> model) {
 		return models.computeIfAbsent(model, om -> {
 			List<Field> fields = om.fields();
 			if (fields != null) {

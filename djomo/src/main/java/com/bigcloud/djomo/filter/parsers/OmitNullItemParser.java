@@ -31,7 +31,7 @@ public class OmitNullItemParser extends BaseParserFilter {
 
 	@SuppressWarnings("unchecked")
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		return parser.parseList(new FilterListModel<>(model) {
 			@Override
 			public void parseItem(Object listMaker, Parser parser) {

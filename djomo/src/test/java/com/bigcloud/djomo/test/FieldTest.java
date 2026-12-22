@@ -446,27 +446,29 @@ public class FieldTest {
 		}
 
 		@Override
-		public Object parse(com.bigcloud.djomo.api.Model model) {
+		public <T> T parse(com.bigcloud.djomo.api.Model<T> model) {
 			parseCalled = true;
 			return model.convert(valueToReturn);
 		}
 
+		@SuppressWarnings("unchecked")
 		@Override
-		public Object parseObject(com.bigcloud.djomo.api.ObjectModel model) {
+		public <T> T parseObject(com.bigcloud.djomo.api.ObjectModel<T> model) {
 			parseCalled = true;
-			return valueToReturn;
+			return (T) valueToReturn;
 		}
 
 		@Override
-		public com.bigcloud.djomo.api.Field parseObjectField(com.bigcloud.djomo.api.ObjectModel model,
+		public <T> com.bigcloud.djomo.api.Field parseObjectField(com.bigcloud.djomo.api.ObjectModel<T> model,
 				CharSequence field) {
 			return null;
 		}
 
+		@SuppressWarnings("unchecked")
 		@Override
-		public Object parseList(com.bigcloud.djomo.api.ListModel definition) {
+		public <T> T parseList(com.bigcloud.djomo.api.ListModel<T> definition) {
 			parseCalled = true;
-			return valueToReturn;
+			return (T) valueToReturn;
 		}
 
 		@Override

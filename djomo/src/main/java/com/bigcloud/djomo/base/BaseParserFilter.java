@@ -70,22 +70,22 @@ public class BaseParserFilter implements ParserFilter, Cloneable {
 	}
 	
 	@Override
-	public Object parse(Model model) {
+	public <T> T parse(Model<T> model) {
 		return parser.parse(model);
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		return parser.parseObject(model);
 	}
 
 	@Override
-	public Field parseObjectField(ObjectModel model, CharSequence field) {
+	public <T> Field parseObjectField(ObjectModel<T> model, CharSequence field) {
 		return parser.parseObjectField(model, field);
 	}
 
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		return parser.parseList(model);
 	}
 

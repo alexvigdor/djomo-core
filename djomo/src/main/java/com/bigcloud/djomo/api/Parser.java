@@ -28,11 +28,17 @@ import com.bigcloud.djomo.Models;
  *
  */
 public interface Parser {
+	/**
+	 * Parse a value of unknown type from the source; callers that know the
+	 * expected type should use {@link #parse(Model)} or one of the typed parse
+	 * methods, which carry a generic type parameter in the same style as the
+	 * visit methods on {@link Visitor}.
+	 */
 	Object parse();
-	Object parse(Model model);
-	Object parseObject(ObjectModel model);
-	Field parseObjectField(ObjectModel model, CharSequence field);
-	Object parseList(ListModel model);
+	<T> T parse(Model<T> model);
+	<T> T parseObject(ObjectModel<T> model);
+	<T> Field parseObjectField(ObjectModel<T> model, CharSequence field);
+	<T> T parseList(ListModel<T> model);
 	<T extends TemporalAccessor> T parseTemporal(TemporalType<T> type);
 	void parseListItem();
 	int parseInt();

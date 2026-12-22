@@ -67,7 +67,7 @@ public class InstanceParser extends BaseParser implements Parser {
 	}
 	
 	@Override
-	public Object parse(Model model) {
+	public <T> T parse(Model<T> model) {
 		if (source == null) {
 			return null;
 		}
@@ -81,7 +81,7 @@ public class InstanceParser extends BaseParser implements Parser {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		if (source == null) {
 			return null;
 		}
@@ -112,12 +112,12 @@ public class InstanceParser extends BaseParser implements Parser {
 	}
 
 	@Override
-	public Field parseObjectField(ObjectModel model, CharSequence field) {
+	public <T> Field parseObjectField(ObjectModel<T> model, CharSequence field) {
 		return model.getField(field);
 	}
 
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		if (source == null) {
 			return null;
 		}

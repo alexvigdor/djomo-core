@@ -88,7 +88,7 @@ public class PathParser extends BaseParserFilter {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		final var parent = path;
 		path = new FieldElement(parent);
 		var value = parser.parseObject(model);
@@ -97,13 +97,13 @@ public class PathParser extends BaseParserFilter {
 	}
 
 	@Override
-	public Field parseObjectField(ObjectModel model, CharSequence field) {
+	public <T> Field parseObjectField(ObjectModel<T> model, CharSequence field) {
 		((FieldElement) path).setName(field.toString());
 		return filterStack().parseObjectField(model, field);
 	}
 
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		final var parent = path;
 		path = new ListElement(parent);
 		try {

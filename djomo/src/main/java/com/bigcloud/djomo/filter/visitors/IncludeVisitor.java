@@ -50,9 +50,10 @@ public class IncludeVisitor<T> extends BaseVisitorFilter {
 	}
 
 	@Override
+	@SuppressWarnings("unchecked")
 	public <O> void visitObject(O obj, ObjectModel<O> model) {
 		if (type.isInstance(obj)) {
-			visitor.visitObject((T) obj, includeModels.getFilteredObjectModel(model));
+			visitor.visitObject((T) obj, (ObjectModel<T>) includeModels.getFilteredObjectModel(model));
 		} else {
 			visitor.visitObject(obj, model);
 		}

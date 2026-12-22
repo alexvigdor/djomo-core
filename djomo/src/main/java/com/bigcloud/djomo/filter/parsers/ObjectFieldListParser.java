@@ -33,24 +33,24 @@ import com.bigcloud.djomo.filter.FilterListModel;
 public class ObjectFieldListParser extends BaseParserFilter {
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		var fields = model.fields();
 		if (fields != null) {
-			var listParserModel = new ListParserModel(model, fields);
+			var listParserModel = new ListParserModel<>(model, fields);
 			return parser.parse(listParserModel);
 		}
 		return parser.parseObject(model);
 	}
 
 	private static class ListParserModel<T> extends FilterListModel<T> {
-		final ObjectModel model;
+		final ObjectModel<T> model;
 		final Object maker;
 		final int len;
 		final List<? extends Field> fields;
 		int pos = 0;
 		Field currentField;
 
-		ListParserModel(ObjectModel<?> model, List<? extends Field> fields) {
+		ListParserModel(ObjectModel<T> model, List<? extends Field> fields) {
 			super(null);
 			len = fields.size();
 			this.model = model;

@@ -35,21 +35,21 @@ public class LimitDepthParser extends BaseParserFilter {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		if (--depthRemaining < 0) {
 			throwMaxDepth();
 		}
-		Object o = parser.parseObject(model);
+		T o = parser.parseObject(model);
 		++depthRemaining;
 		return o;
 	}
 
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		if (--depthRemaining < 0) {
 			throwMaxDepth();
 		}
-		Object o = parser.parseList(model);
+		T o = parser.parseList(model);
 		++depthRemaining;
 		return o;
 	}

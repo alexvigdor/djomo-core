@@ -150,7 +150,7 @@ public class Json {
 			if (definition == null) {
 				return (T) parser.parse();
 			}
-			return (T) parser.parse(definition);
+			return parser.parse(definition);
 		}
 	}
 

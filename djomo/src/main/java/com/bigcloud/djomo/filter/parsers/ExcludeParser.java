@@ -37,7 +37,7 @@ public class ExcludeParser extends BaseParserFilter {
 	}
 	
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		if (type.isAssignableFrom(model.getType())) {
 			model = excludeModels.getFilteredObjectModel(model);
 		} 

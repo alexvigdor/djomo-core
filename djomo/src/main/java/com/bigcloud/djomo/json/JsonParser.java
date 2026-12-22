@@ -271,7 +271,7 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		final var parser = this.parser;
 		final var input = this.input;
 		int rp = seekChar(input, '{');
@@ -331,14 +331,14 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	}
 
 	@Override
-	public Field parseObjectField(
-			ObjectModel model, CharSequence field) {
+	public <T> Field parseObjectField(
+			ObjectModel<T> model, CharSequence field) {
 		Field mfield = model.getField(field);
 		return mfield;
 	}
 
 	@Override
-	public Object parseList(ListModel definition) {
+	public <T> T parseList(ListModel<T> definition) {
 		final var parser = this.parser;
 		var input = this.input;
 		int rp = seekChar(input, '[');

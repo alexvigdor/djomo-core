@@ -38,7 +38,7 @@ public class IncludeParser<T> extends BaseParserFilter {
 	}
 
 	@Override
-	public Object parseObject(ObjectModel model) {
+	public <T> T parseObject(ObjectModel<T> model) {
 		if (type.isAssignableFrom(model.getType())) {
 			return parser.parseObject(includeModels.getFilteredObjectModel(model));
 		} else {

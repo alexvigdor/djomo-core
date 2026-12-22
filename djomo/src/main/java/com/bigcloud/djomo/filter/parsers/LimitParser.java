@@ -45,31 +45,31 @@ public class LimitParser extends BaseParserFilter {
 	}
 
 	@Override
-	public Object parseList(ListModel model) {
+	public <T> T parseList(ListModel<T> model) {
 		if (!(model instanceof LimitModel)) {
 			var limit = limitSupplier.get();
 			if(limit >= 0) {
-				model = new LimitModel(model, limit);
+				model = new LimitModel<>(model, limit);
 			}
 		}
 		return parser.parseList(model);
 	}
 
 	@Override
-	public Object parse(Model model) {
+	public <T> T parse(Model<T> model) {
 		if (model instanceof ListModel lm) {
 			var limit = limitSupplier.get();
 			if(limit >= 0) {
-				model = new LimitModel(lm, limit);
+				model = new LimitModel<>(lm, limit);
 			}
 		}
 		return parser.parse(model);
 	}
 
-	static class LimitModel extends FilterListModel {
+	static class LimitModel<T> extends FilterListModel<T> {
 		int limit;
 
-		public LimitModel(ListModel delegate, int limit) {
+		public LimitModel(ListModel<T> delegate, int limit) {
 			super(delegate);
 			this.limit = limit;
 		}

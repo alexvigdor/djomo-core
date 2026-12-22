@@ -180,7 +180,7 @@ public class FilterParityTest {
 	public static class ColorLocaleParser extends BaseParserFilter {
 		
 		@Override
-		public Field parseObjectField(ObjectModel model, CharSequence field) {
+		public <T> Field parseObjectField(ObjectModel<T> model, CharSequence field) {
 			if(field.equals("colour")) {
 				field = "color";
 			}
