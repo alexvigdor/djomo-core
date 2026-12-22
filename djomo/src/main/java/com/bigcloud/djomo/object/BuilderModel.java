@@ -86,18 +86,22 @@ public class BuilderModel<T> extends ObjectMethodsModel<T> {
 	@Override
 	protected void processMethod(Method method, MethodHandles.Lookup lookup, ModelContext context,
 			Function<String, BeanField.Builder> fieldLookup) {
+		if (builderClass != null) {
+			// The first eligible builder method wins, matching the early break
+			// in ObjectModelFactory and the generated model's builder scan.
+			return;
+		}
 		String name = method.getName();
 		if (Modifier.isStatic(method.getModifiers()) && (name.contains("builder") || name.contains("Builder"))
 				&& method.getParameterCount() == 0 && method.trySetAccessible()) {
 			// fields can't be static methods, but builders can
 			Class bc = method.getReturnType();
-			try {
-				Method bm = bc.getDeclaredMethod("build");
-				if (bm != null && bm.getReturnType().equals(type) && bm.trySetAccessible()) {
+			for (Method bm : bc.getDeclaredMethods()) {
+				if ("build".equals(bm.getName()) && bm.getParameterCount() == 0
+						&& bm.getReturnType().equals(type) && bm.trySetAccessible()) {
 					builderClass = bc;
+					break;
 				}
-			} catch (NoSuchMethodException | SecurityException e1) {
-				builderClass = null;
 			}
 		}
 	}
