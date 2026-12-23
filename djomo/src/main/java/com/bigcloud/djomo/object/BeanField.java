@@ -738,16 +738,7 @@ public class BeanField implements Field, Cloneable {
 			}
 
 			if (resolvedAccessor == null) {
-				field = new FilterField(field) {
-					@Override
-					public Object get(Object o) {
-						return null;
-					}
-
-					@Override
-					public void visit(Object source, Visitor visitor) {
-					}
-				};
+				field = new WriteOnlyField(field);
 			}
 			return field;
 		}
@@ -846,6 +837,28 @@ public class BeanField implements Field, Cloneable {
 			}
 			annotations.add(annotation);
 			return this;
+		}
+	}
+
+	/**
+	 * The write-only field wrapper: a mutator-only field has no accessor, so
+	 * the write path cannot read a value back. get() returns null and visit()
+	 * emits nothing - not even the field's key. A named class (rather than an
+	 * anonymous one) so {@link ObjectModelGenerator} can recognize write-only
+	 * fields positionally when collapsing visitFields.
+	 */
+	static final class WriteOnlyField extends FilterField {
+		WriteOnlyField(Field field) {
+			super(field);
+		}
+
+		@Override
+		public Object get(Object o) {
+			return null;
+		}
+
+		@Override
+		public void visit(Object source, Visitor visitor) {
 		}
 	}
 }

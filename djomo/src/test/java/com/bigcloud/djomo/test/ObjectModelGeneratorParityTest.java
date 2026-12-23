@@ -16,9 +16,18 @@
 package com.bigcloud.djomo.test;
 
 import java.io.StringReader;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -28,6 +37,8 @@ import com.bigcloud.djomo.Models;
 import com.bigcloud.djomo.annotation.Property;
 import com.bigcloud.djomo.api.Field;
 import com.bigcloud.djomo.api.ObjectModel;
+import com.bigcloud.djomo.filter.visitors.OmitNullFieldVisitor;
+import com.bigcloud.djomo.filter.visitors.RenameVisitor;
 import com.bigcloud.djomo.internal.CharArraySequence;
 import com.bigcloud.djomo.object.BeanModel;
 import com.bigcloud.djomo.object.BuilderModel;
@@ -138,6 +149,48 @@ public class ObjectModelGeneratorParityTest {
 		}
 	}
 
+	public enum Color {
+		RED,
+		GREEN,
+		BLUE
+	}
+
+	/**
+	 * A bean shape covering every value category the generated visitFields
+	 * collapses: all numeric primitives and wrappers, char, string, null
+	 * string, UUID, BigInteger, BigDecimal, temporals, enums, a nested object,
+	 * a list (with a null item) and a map.
+	 */
+	public static class RichBean {
+		public int i;
+		public Integer iBox;
+		public long l;
+		public double d;
+		public float f;
+		public boolean b;
+		public byte by;
+		public short s;
+		public char c;
+		public String str;
+		public String nullStr;
+		public UUID uuid;
+		public BigInteger bi;
+		public BigDecimal bd;
+		public Instant instant;
+		public LocalDateTime ldt;
+		public LocalDate ld;
+		public Color color;
+		public RichBean nested;
+		public List<String> list;
+		public Map<String, String> map;
+	}
+
+	/** A record shape with the same rich layout (minus the nullables). */
+	public record RichRecord(int i, Integer iBox, long l, double d, float f, boolean b, byte by, short s,
+			char c, String str, UUID uuid, BigInteger bi, BigDecimal bd, Instant instant,
+			LocalDateTime ldt, LocalDate ld, Color color, RichBean nested) {
+	}
+
 	/**
 	 * A Models instance using a dedicated factory for the test types. The
 	 * factory is registered for the test types only, so all other types
@@ -149,7 +202,109 @@ public class ObjectModelGeneratorParityTest {
 				.factory(PubBean.class, factory)
 				.factory(PubRecord.class, factory)
 				.factory(BuilderShape.class, factory)
+				.factory(RichBean.class, factory)
+				.factory(RichRecord.class, factory)
 				.build();
+	}
+
+	private static RichBean richBean() {
+		RichBean bean = new RichBean();
+		bean.i = 1;
+		bean.iBox = null;
+		bean.l = 2L;
+		bean.d = 3.5d;
+		bean.f = 1.25f;
+		bean.b = true;
+		bean.by = (byte) 7;
+		bean.s = (short) 9;
+		bean.c = 'x';
+		bean.str = "str-value";
+		bean.nullStr = null;
+		bean.uuid = UUID.fromString("2b6b6c02-1d0e-4f5a-8c7d-9e0f1a2b3c4d");
+		bean.bi = new BigInteger("123456789012345678901234567890");
+		bean.bd = new BigDecimal("3.1400");
+		bean.instant = Instant.parse("2026-12-22T10:15:30Z");
+		bean.ldt = LocalDateTime.of(2026, 12, 22, 10, 15, 30);
+		bean.ld = LocalDate.of(2026, 12, 22);
+		bean.color = Color.GREEN;
+		RichBean nested = new RichBean();
+		nested.i = 42;
+		nested.str = "nested";
+		bean.nested = nested;
+		bean.list = Arrays.asList("one", null, "three");
+		Map<String, String> map = new LinkedHashMap<>();
+		map.put("mk1", "mv1");
+		map.put("mk2", "mv2");
+		bean.map = map;
+		return bean;
+	}
+
+	private static RichRecord richRecord() {
+		RichBean bean = richBean();
+		return new RichRecord(bean.i, bean.iBox, bean.l, bean.d, bean.f, bean.b, bean.by, bean.s, bean.c,
+				bean.str, bean.uuid, bean.bi, bean.bd, bean.instant, bean.ldt, bean.ld, bean.color, bean.nested);
+	}
+
+	// Expected write outputs. Each JSON text below was captured from
+	// byte-identical runs under both the literal model path (surefire,
+	// target/classes) and the generated model path (failsafe, MRJAR).
+	// Note the nested char field serializes to the literal text \u0000.
+	private static final String EXPECTED_RICH_BEAN =
+		"{\"b\":true,\"bd\":3.1400,\"bi\":123456789012345678901234567890,\"by\":7,\"c\":\"x\",\"color\":\"GREEN\",\"d\":3.5,\"f\":1.25,\"i\":1,\"iBox\":null,\"instant\":\"2026-12-22T10:15:30Z\",\"l\":2,\"ld\":\"2026-12-22\",\"ldt\":\"2026-12-22T10:15:30\",\"list\":[\"one\",null,\"three\"],\"map\":{\"mk1\":\"mv1\",\"mk2\":\"mv2\"},\"nested\":{\"b\":false,\"bd\":null,\"bi\":null,\"by\":0,\"c\":\"\\u0000\",\"color\":null,\"d\":0.0,\"f\":0.0,\"i\":42,\"iBox\":null,\"instant\":null,\"l\":0,\"ld\":null,\"ldt\":null,\"list\":null,\"map\":null,\"nested\":null,\"nullStr\":null,\"s\":0,\"str\":\"nested\",\"uuid\":null},\"nullStr\":null,\"s\":9,\"str\":\"str-value\",\"uuid\":\"2b6b6c02-1d0e-4f5a-8c7d-9e0f1a2b3c4d\"}";
+	private static final String EXPECTED_RICH_RECORD =
+		"{\"b\":true,\"bd\":3.1400,\"bi\":123456789012345678901234567890,\"by\":7,\"c\":\"x\",\"color\":\"GREEN\",\"d\":3.5,\"f\":1.25,\"i\":1,\"iBox\":null,\"instant\":\"2026-12-22T10:15:30Z\",\"l\":2,\"ld\":\"2026-12-22\",\"ldt\":\"2026-12-22T10:15:30\",\"nested\":{\"b\":false,\"bd\":null,\"bi\":null,\"by\":0,\"c\":\"\\u0000\",\"color\":null,\"d\":0.0,\"f\":0.0,\"i\":42,\"iBox\":null,\"instant\":null,\"l\":0,\"ld\":null,\"ldt\":null,\"list\":null,\"map\":null,\"nested\":null,\"nullStr\":null,\"s\":0,\"str\":\"nested\",\"uuid\":null},\"s\":9,\"str\":\"str-value\",\"uuid\":\"2b6b6c02-1d0e-4f5a-8c7d-9e0f1a2b3c4d\"}";
+	private static final String EXPECTED_PUB_BEAN =
+		"{\"a\":\"1\",\"ab\":null,\"abcde\":null,\"abd\":null,\"ac\":null,\"renamed\":\"8\",\"xy\":null,\"yz\":null}";
+	private static final String EXPECTED_PUB_RECORD =
+		"{\"a\":\"1\",\"ab\":\"2\",\"abcde\":\"7\",\"abd\":\"6\",\"ac\":\"3\",\"renamed\":\"8\",\"xy\":\"4\",\"yz\":\"5\"}";
+	private static final String EXPECTED_RICH_BEAN_RENAMED =
+		"{\"b\":true,\"bd\":3.1400,\"bi\":123456789012345678901234567890,\"by\":7,\"c\":\"x\",\"color\":\"GREEN\",\"d\":3.5,\"f\":1.25,\"i\":1,\"iBox\":null,\"instant\":\"2026-12-22T10:15:30Z\",\"l\":2,\"ld\":\"2026-12-22\",\"ldt\":\"2026-12-22T10:15:30\",\"list\":[\"one\",null,\"three\"],\"map\":{\"mk1\":\"mv1\",\"mk2\":\"mv2\"},\"nested\":{\"b\":false,\"bd\":null,\"bi\":null,\"by\":0,\"c\":\"\\u0000\",\"color\":null,\"d\":0.0,\"f\":0.0,\"i\":42,\"iBox\":null,\"instant\":null,\"l\":0,\"ld\":null,\"ldt\":null,\"list\":null,\"map\":null,\"nested\":null,\"nullStr\":null,\"s\":0,\"renamedStr\":\"nested\",\"uuid\":null},\"nullStr\":null,\"s\":9,\"renamedStr\":\"str-value\",\"uuid\":\"2b6b6c02-1d0e-4f5a-8c7d-9e0f1a2b3c4d\"}";
+	private static final String EXPECTED_RICH_BEAN_OMIT =
+		"{\"b\":true,\"bd\":3.1400,\"bi\":123456789012345678901234567890,\"by\":7,\"c\":\"x\",\"color\":\"GREEN\",\"d\":3.5,\"f\":1.25,\"i\":1,\"instant\":\"2026-12-22T10:15:30Z\",\"l\":2,\"ld\":\"2026-12-22\",\"ldt\":\"2026-12-22T10:15:30\",\"list\":[\"one\",null,\"three\"],\"map\":{\"mk1\":\"mv1\",\"mk2\":\"mv2\"},\"nested\":{\"b\":false,\"by\":0,\"c\":\"\\u0000\",\"d\":0.0,\"f\":0.0,\"i\":42,\"l\":0,\"s\":0,\"str\":\"nested\"},\"s\":9,\"str\":\"str-value\",\"uuid\":\"2b6b6c02-1d0e-4f5a-8c7d-9e0f1a2b3c4d\"}";
+
+	/**
+	 * Write parity: generated and literal models must produce byte-identical
+	 * JSON for every shape. The generated model's visitFields collapses the
+	 * Field indirection into an ordered series of visitor calls; it must be
+	 * observationally identical to the literal fields().forEach(f -> f.visit(..))
+	 * path, including the empty output for the write-only builder shape.
+	 */
+	@Test
+	public void testWriteOutputParity() {
+		for (Models models : List.of(new Models(), literalModels())) {
+			Json json = new Json(models);
+			Assert.assertEquals(json.toString(richBean()), EXPECTED_RICH_BEAN);
+			Assert.assertEquals(json.toString(richRecord()), EXPECTED_RICH_RECORD);
+			PubBean pubBean = new PubBean();
+			pubBean.a = "1";
+			pubBean.prop = "8";
+			Assert.assertEquals(json.toString(pubBean), EXPECTED_PUB_BEAN);
+			Assert.assertEquals(json.toString(new PubRecord("1", "2", "3", "4", "5", "6", "7", "8")),
+					EXPECTED_PUB_RECORD);
+			// Builder models register write-only fields: their visit emits
+			// nothing, so the whole object serializes as {}.
+			Assert.assertEquals(json.toString(BuilderShape.builder().setA("1").setProp("8").build()), "{}");
+		}
+	}
+
+	/**
+	 * Filtered-write parity: field-based filters must behave identically over
+	 * the literal and generated models. RenameVisitor and OmitNullFieldVisitor
+	 * operate on a derivative model built from the filtered field list, which
+	 * calls each Field.visit individually — the generated visitFields must not
+	 * interfere with it.
+	 */
+	@Test
+	public void testFilteredWriteParity() {
+		for (Models models : List.of(new Models(), literalModels())) {
+			Json json = new Json(models);
+			Assert.assertEquals(
+					json.toString(richBean(), new RenameVisitor(RichBean.class, "str", "renamedStr")),
+					EXPECTED_RICH_BEAN_RENAMED);
+			Assert.assertEquals(
+					json.toString(richBean(), new OmitNullFieldVisitor(RichBean.class)),
+					EXPECTED_RICH_BEAN_OMIT);
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -276,7 +431,8 @@ public class ObjectModelGeneratorParityTest {
 			return;
 		}
 		Models models = new Models();
-		for (Class<?> type : List.of(PubBean.class, PubRecord.class, BuilderShape.class)) {
+		for (Class<?> type : List.of(PubBean.class, PubRecord.class, BuilderShape.class, RichBean.class,
+				RichRecord.class)) {
 			String name = objectModel(models, type).getClass().getSimpleName();
 			Assert.assertTrue(name.startsWith("DjomoModel_"),
 					"expected a generated model subclass for " + type + " but got " + name);

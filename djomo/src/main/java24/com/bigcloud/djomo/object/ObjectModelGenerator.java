@@ -25,6 +25,8 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.time.temporal.TemporalAccessor;
+import java.util.UUID;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -39,6 +41,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.bigcloud.djomo.api.Field;
+import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ModelContext;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.base.BaseObjectModel;
@@ -49,6 +52,17 @@ import com.bigcloud.djomo.internal.CharSequenceLookup;
  * subclasses of BeanModel, RecordModel and BuilderModel with literal knowledge
  * of the field names, field creation and instance construction encoded into
  * the bytecode, using the JEP 416 class-file API.
+ *
+ * <p>
+ * Writing has a fixed field order (parsing cannot count on one), so the
+ * generated subclass also collapses {@code visitFields} into a single unrolled
+ * method: an ordered series of {@code visitor.visitObjectField(wkey)} calls
+ * with the pre-escaped writer keys captured positionally, followed by each
+ * field's value visit dispatched by type - a direct typed visitor call for
+ * the standard simple models, and the field model's {@code tryVisit} for
+ * everything else. The field model remains fully exposed through
+ * {@code getField}/{@code fields()} so filters that operate on fields keep
+ * working against derivative models.
  *
  * @author Alex Vigdor
  */
@@ -107,6 +121,39 @@ final class ObjectModelGenerator {
 	private static final MethodTypeDesc MTD_MAKER_FACTORY = MethodTypeDesc.of(CD_SUPPLIER, CD_CLASS);
 	private static final MethodTypeDesc MTD_COLLECT_FIELDS = MethodTypeDesc.of(CD_FIELD_ARRAY, CD_BASE_OBJECT_MODEL);
 
+	private static final ClassDesc CD_VISITOR = ClassDesc.of("com.bigcloud.djomo.api.Visitor");
+	private static final ClassDesc CD_MODEL = ClassDesc.of("com.bigcloud.djomo.api.Model");
+	private static final ClassDesc CD_OBJECT_ARRAY = ConstantDescs.CD_Object.arrayType();
+	private static final ClassDesc CD_UUID = ClassDesc.of("java.util.UUID");
+	private static final ClassDesc CD_TEMPORAL_ACCESSOR = ClassDesc.of("java.time.temporal.TemporalAccessor");
+	private static final ClassDesc CD_INTEGER = ClassDesc.of("java.lang.Integer");
+	private static final ClassDesc CD_LONG = ClassDesc.of("java.lang.Long");
+	private static final ClassDesc CD_DOUBLE = ClassDesc.of("java.lang.Double");
+	private static final ClassDesc CD_FLOAT = ClassDesc.of("java.lang.Float");
+	private static final ClassDesc CD_BOOLEAN = ClassDesc.of("java.lang.Boolean");
+	private static final ClassDesc CD_STRING = ClassDesc.of("java.lang.String");
+
+	private static final MethodTypeDesc MTD_WRITE_ORDER_FIELDS = MethodTypeDesc.of(CD_FIELD_ARRAY, CD_BASE_OBJECT_MODEL);
+	private static final MethodTypeDesc MTD_WRITER_KEYS = MethodTypeDesc.of(CD_OBJECT_ARRAY, CD_BASE_OBJECT_MODEL);
+	private static final MethodTypeDesc MTD_FIELD_GET = MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object);
+	private static final MethodTypeDesc MTD_VISIT_FIELDS = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, CD_VISITOR);
+	private static final MethodTypeDesc MTD_VISIT_OBJECT_FIELD = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object);
+	private static final MethodTypeDesc MTD_VISIT_INT = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int);
+	private static final MethodTypeDesc MTD_VISIT_LONG = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long);
+	private static final MethodTypeDesc MTD_VISIT_DOUBLE = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_double);
+	private static final MethodTypeDesc MTD_VISIT_FLOAT = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_float);
+	private static final MethodTypeDesc MTD_VISIT_BOOLEAN = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean);
+	private static final MethodTypeDesc MTD_VISIT_STRING = MethodTypeDesc.of(ConstantDescs.CD_void, CD_CHAR_SEQUENCE);
+	private static final MethodTypeDesc MTD_VISIT_UUID = MethodTypeDesc.of(ConstantDescs.CD_void, CD_UUID);
+	private static final MethodTypeDesc MTD_VISIT_TEMPORAL = MethodTypeDesc.of(ConstantDescs.CD_void, CD_TEMPORAL_ACCESSOR);
+	private static final MethodTypeDesc MTD_FIELD_MODEL = MethodTypeDesc.of(CD_MODEL);
+	private static final MethodTypeDesc MTD_MODEL_TRY_VISIT = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, CD_VISITOR);
+	private static final MethodTypeDesc MTD_INT_VALUE = MethodTypeDesc.of(ConstantDescs.CD_int);
+	private static final MethodTypeDesc MTD_LONG_VALUE = MethodTypeDesc.of(ConstantDescs.CD_long);
+	private static final MethodTypeDesc MTD_DOUBLE_VALUE = MethodTypeDesc.of(ConstantDescs.CD_double);
+	private static final MethodTypeDesc MTD_FLOAT_VALUE = MethodTypeDesc.of(ConstantDescs.CD_float);
+	private static final MethodTypeDesc MTD_BOOLEAN_VALUE = MethodTypeDesc.of(ConstantDescs.CD_boolean);
+
 	private static final Map<Class<?>, Class<?>> PRIMITIVE_WRAPPER = Map.of(
 			int.class, Integer.class,
 			long.class, Long.class,
@@ -118,6 +165,25 @@ final class ObjectModelGenerator {
 			short.class, Short.class);
 
 	private static final String FIELDS_FIELD = "djomoFields";
+	/**
+	 * The generated model stores each write-ordered field's writer key, value
+	 * accessor Field and (for fallback emissions) its value model in dedicated
+	 * private final instance fields rather than arrays: the collapsed
+	 * visitFields then loads them with getfield instead of array access, which
+	 * eliminates the bounds checks and gives the JIT monomorphic field loads -
+	 * the same fixed-field design FixedFieldVisitor uses for the literal models.
+	 */
+	private static String wkeyFieldName(int i) {
+		return "djomoWKey" + i;
+	}
+
+	private static String writeFieldName(int i) {
+		return "djomoWriteField" + i;
+	}
+
+	private static String writeModelName(int i) {
+		return "djomoWriteModel" + i;
+	}
 	private static final MethodHandle[] EMPTY_SETTERS = new MethodHandle[0];
 
 	private static final class RecordMakerInfo {
@@ -186,6 +252,162 @@ final class ObjectModelGenerator {
 			fields[i] = entries.get(order.get(i));
 		}
 		return fields;
+	}
+
+	/**
+	 * The model's fields in write order - the order the model's visitFields
+	 * issues them in. Captured once at generated model construction.
+	 */
+	static Field[] writeOrderFields(BaseObjectModel<?> model) {
+		return model.fields().toArray(new Field[0]);
+	}
+
+	/**
+	 * The writer-facing key (wkey) of each write-ordered field, in write order.
+	 * The wkey is the pre-escaped form the JSON writer emits without further
+	 * escaping; reading it positionally from this array keeps the generated
+	 * visitFields free of Field indirection on the write path.
+	 */
+	static Object[] writerKeys(BaseObjectModel<?> model) {
+		java.util.List<Field> fields = model.fields();
+		Object[] keys = new Object[fields.size()];
+		for (int i = 0; i < keys.length; i++) {
+			Field f = fields.get(i);
+			keys[i] = f instanceof BeanField bf ? bf.wkey : f.key();
+		}
+		return keys;
+	}
+
+	/**
+	 * The value-visit emission plan for one field: the conversion applied to the
+	 * boxed field value and the visitor method it feeds. The nullChecked flag
+	 * mirrors the field's literal visit semantics: String, temporal and UUID
+	 * values issue visitNull for null, primitive value types never do.
+	 */
+	private record VisitEmission(ClassDesc castDesc, String convMethod, MethodTypeDesc convMtd,
+			String visitorMethod, MethodTypeDesc visitorMtd, boolean nullChecked) {
+		/**
+		 * The skip plan: the field's literal visit() emits nothing at all (a
+		 * write-only field has no accessor, so there is no value to read back);
+		 * the collapsed visitFields emits nothing for it, not even the key.
+		 */
+		static final VisitEmission SKIP = new VisitEmission(null, null, null, null, null, false);
+	}
+
+	/**
+	 * Classifies a field's model type for the collapsed visitFields. The visit
+	 * semantics follow the model's type, exactly as both the literal BeanField
+	 * subclasses and the generated field classes dispatch on it: String,
+	 * TemporalAccessor and UUID types issue their typed visitor call behind a
+	 * null check, primitive number/boolean types issue the unboxed typed call
+	 * with no null check, and every other type (custom models, big numbers,
+	 * chars, enums, wrappers, object/list/map shapes) falls back to the field
+	 * model's tryVisit - which is exactly what the literal base BeanField.visit
+	 * and the generated field classes issue, so behavior is identical.
+	 */
+	private static VisitEmission emissionFor(Class<?> modelType) {
+		if (modelType == null) {
+			return null;
+		}
+		if (modelType == String.class) {
+			return new VisitEmission(CD_STRING, null, null, "visitString", MTD_VISIT_STRING, true);
+		}
+		if (TemporalAccessor.class.isAssignableFrom(modelType)) {
+			return new VisitEmission(CD_TEMPORAL_ACCESSOR, null, null, "visitTemporal", MTD_VISIT_TEMPORAL, true);
+		}
+		if (UUID.class.isAssignableFrom(modelType)) {
+			return new VisitEmission(CD_UUID, null, null, "visitUUID", MTD_VISIT_UUID, true);
+		}
+		if (modelType == int.class) {
+			return new VisitEmission(CD_INTEGER, "intValue", MTD_INT_VALUE, "visitInt", MTD_VISIT_INT, false);
+		}
+		if (modelType == long.class) {
+			return new VisitEmission(CD_LONG, "longValue", MTD_LONG_VALUE, "visitLong", MTD_VISIT_LONG, false);
+		}
+		if (modelType == double.class) {
+			return new VisitEmission(CD_DOUBLE, "doubleValue", MTD_DOUBLE_VALUE, "visitDouble", MTD_VISIT_DOUBLE, false);
+		}
+		if (modelType == float.class) {
+			return new VisitEmission(CD_FLOAT, "floatValue", MTD_FLOAT_VALUE, "visitFloat", MTD_VISIT_FLOAT, false);
+		}
+		if (modelType == boolean.class) {
+			return new VisitEmission(CD_BOOLEAN, "booleanValue", MTD_BOOLEAN_VALUE, "visitBoolean", MTD_VISIT_BOOLEAN, false);
+		}
+		return null;
+	}
+
+	/**
+	 * Emits the collapsed visitFields: one unrolled field sequence in write
+	 * order. Each field issues visitor.visitObjectField(wkey) with the
+	 * pre-escaped writer key loaded from its dedicated instance field, then the
+	 * field value's visit, mirroring the field's own visit semantics exactly:
+	 * null-checked typed calls for String/temporal/UUID types, direct unboxed
+	 * typed calls for primitive value types, and the field model's tryVisit for
+	 * everything else (what the literal base BeanField.visit issues). Object
+	 * values are loaded into a local variable slot before the null check.
+	 */
+	private static void emitVisitFields(CodeBuilder cob, ClassDesc genDesc, java.util.List<VisitEmission> emissions) {
+		for (int i = 0; i < emissions.size(); i++) {
+			VisitEmission e = emissions.get(i);
+			if (e == VisitEmission.SKIP) {
+				// Write-only field: the literal Field.visit emits nothing, so
+				// neither the key nor a value is issued.
+				continue;
+			}
+			// visitor.visitObjectField(this.djomoWKey{i})
+			cob.aload(2);
+			cob.aload(0);
+			cob.getfield(genDesc, wkeyFieldName(i), ConstantDescs.CD_Object);
+			cob.invokeinterface(CD_VISITOR, "visitObjectField", MTD_VISIT_OBJECT_FIELD);
+			// slot 3: Object value = this.djomoWriteField{i}.get(source)
+			cob.aload(0);
+			cob.getfield(genDesc, writeFieldName(i), CD_FIELD);
+			cob.aload(1);
+			cob.invokeinterface(CD_FIELD, "get", MTD_FIELD_GET);
+			cob.astore(3);
+			if (e == null) {
+				// Fallback, exactly the literal base BeanField.visit: the field
+				// model's tryVisit(value, visitor), null handling included.
+				cob.aload(0);
+				cob.getfield(genDesc, writeModelName(i), CD_MODEL);
+				cob.aload(3);
+				cob.aload(2);
+				cob.invokeinterface(CD_MODEL, "tryVisit", MTD_MODEL_TRY_VISIT);
+			} else if (e.nullChecked()) {
+				// Null-checked typed call, like the literal StringField,
+				// TemporalField and UUIDField visits.
+				Label lNull = cob.newLabel();
+				Label lEnd = cob.newLabel();
+				cob.aload(3);
+				cob.branch(Opcode.IFNULL, lNull);
+				emitTypedVisit(cob, e);
+				cob.goto_(lEnd);
+				cob.labelBinding(lNull);
+				cob.aload(2);
+				cob.invokeinterface(CD_VISITOR, "visitNull", MTD_VOID_INIT);
+				cob.labelBinding(lEnd);
+			} else {
+				// Primitive value type: no null check, like the literal
+				// IntField/LongField/DoubleField/FloatField/BooleanField visits.
+				emitTypedVisit(cob, e);
+			}
+		}
+		cob.return_();
+	}
+
+	/**
+	 * Emits the typed visitor call for one emission plan: the visitor receiver,
+	 * then the boxed field value cast (and optionally converted) to the plan's
+	 * value type.
+	 */
+	private static void emitTypedVisit(CodeBuilder cob, VisitEmission e) {
+		cob.aload(2);
+		cob.aload(3);
+		cob.checkcast(e.castDesc());
+		if (e.convMethod() != null) {
+			cob.invokevirtual(e.castDesc(), e.convMethod(), e.convMtd());
+		}
+		cob.invokeinterface(CD_VISITOR, e.visitorMethod(), e.visitorMtd());
 	}
 
 	private static List<String> canonicalOrder(java.util.Collection<String> names) {
@@ -340,6 +562,16 @@ final class ObjectModelGenerator {
 		if (parentCtor == null) {
 			return null;
 		}
+
+		// The write-order field sequence the collapsed visitFields unrolls: one
+		// emission plan per field in the model's write order (its sortedFields).
+		java.util.List<Field> writeFields = base.fields();
+		java.util.List<VisitEmission> emissions = new ArrayList<>(writeFields.size());
+		for (Field f : writeFields) {
+			Model m = f.model();
+			emissions.add(f instanceof BeanField.WriteOnlyField ? VisitEmission.SKIP
+					: m == null ? null : emissionFor(m.getType()));
+		}
 		Class<?>[] paramTypes = parentCtor.getParameterTypes();
 		ClassDesc[] ctorParamDescs = Arrays.stream(paramTypes)
 				.map(t -> t.describeConstable().orElseThrow())
@@ -361,6 +593,17 @@ final class ObjectModelGenerator {
 		byte[] bytes = ClassFile.of().build(genDesc, cb -> {
 			cb.withSuperclass(parentDesc);
 			cb.withField(FIELDS_FIELD, CD_FIELD_ARRAY, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+			for (int i = 0; i < emissions.size(); i++) {
+				VisitEmission e = emissions.get(i);
+				if (e == VisitEmission.SKIP) {
+					continue;
+				}
+				cb.withField(wkeyFieldName(i), ConstantDescs.CD_Object, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+				cb.withField(writeFieldName(i), CD_FIELD, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+				if (e == null) {
+					cb.withField(writeModelName(i), CD_MODEL, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+				}
+			}
 
 			// Constructor
 			cb.withMethodBody(ConstantDescs.INIT_NAME, superCtorMtd, ClassFile.ACC_PUBLIC, cob -> {
@@ -373,6 +616,37 @@ final class ObjectModelGenerator {
 				cob.aload(0);
 				cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "collectFields", MTD_COLLECT_FIELDS);
 				cob.putfield(genDesc, FIELDS_FIELD, CD_FIELD_ARRAY);
+				// Distribute the write-order arrays into dedicated per-field
+				// instance fields; the arrays here are constructor-local temps.
+				cob.aload(0);
+				cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "writeOrderFields", MTD_WRITE_ORDER_FIELDS);
+				cob.astore(paramTypes.length + 1);
+				cob.aload(0);
+				cob.invokestatic(CD_OBJECT_MODEL_GENERATOR, "writerKeys", MTD_WRITER_KEYS);
+				cob.astore(paramTypes.length + 2);
+				for (int i = 0; i < emissions.size(); i++) {
+					if (emissions.get(i) == VisitEmission.SKIP) {
+						continue;
+					}
+					cob.aload(0);
+					cob.aload(paramTypes.length + 1);
+						pushInt(cob, i);
+						cob.aaload();
+						cob.putfield(genDesc, writeFieldName(i), CD_FIELD);
+						cob.aload(0);
+						cob.aload(paramTypes.length + 2);
+						pushInt(cob, i);
+						cob.aaload();
+						cob.putfield(genDesc, wkeyFieldName(i), ConstantDescs.CD_Object);
+						if (emissions.get(i) == null) {
+							cob.aload(0);
+							cob.aload(paramTypes.length + 1);
+							pushInt(cob, i);
+							cob.aaload();
+							cob.invokeinterface(CD_FIELD, "model", MTD_FIELD_MODEL);
+							cob.putfield(genDesc, writeModelName(i), CD_MODEL);
+						}
+				}
 				if (finalRecordMaker != null) {
 					cob.aload(0);
 					cob.aload(0);
@@ -386,6 +660,11 @@ final class ObjectModelGenerator {
 			// getField(CharSequence)
 			cb.withMethodBody("getField", MTD_GET_FIELD, ClassFile.ACC_PUBLIC, cob -> {
 				emitGetField(cob, genDesc, groups, nameIndex, finalOrigGroups);
+			});
+
+			// visitFields(Object, Visitor): the collapsed write-order field sequence
+			cb.withMethodBody("visitFields", MTD_VISIT_FIELDS, ClassFile.ACC_PUBLIC, cob -> {
+				emitVisitFields(cob, genDesc, emissions);
 			});
 
 			// Bean maker(): construct directly
