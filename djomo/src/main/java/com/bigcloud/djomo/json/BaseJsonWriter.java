@@ -61,13 +61,12 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	private static final char[] FALSE_CHARS = { 'f', 'a', 'l', 's', 'e' };
 	private static final char[] hexchars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e',
 			'f' };
-	private static final boolean[] special = new boolean[65536];
+
+	private static final boolean[] SPECIAL_128 = new boolean[128];
 	static {
-		Arrays.fill(special, 0, 32, true);
-		special['"'] = true;
-		special['\\'] = true;
-		special['\u2028'] = true;
-		special['\u2029'] = true;
+		Arrays.fill(SPECIAL_128, 0, 32, true);
+		SPECIAL_128['"'] = true;
+		SPECIAL_128['\\'] = true;
 	}
 	protected final CharPair buffers;
 	protected final char[] buffer;
@@ -225,27 +224,20 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	}
 
 	private int scanAndEscapeChars(char[] buf, int lpos, int len) {
-		var spec = special;
+		var spec = SPECIAL_128;
 		int target = lpos + len;
-
-		// Scan for first special character
+		int start = lpos;
 		for (; lpos < target; lpos++) {
-			if (spec[buf[lpos]]) {
-				break;
+			char c = buf[lpos];
+			if (spec[c & 0x7f] && c < 128) {
+				return handleEscapeSequence(buf, lpos, len, lpos - start);
 			}
 		}
-
-		// If no special chars found, we're done with this chunk
-		if (target == lpos) {
-			return lpos;
-		}
-
-		// Found special char - delegate to escape handler
-		return handleEscapeSequence(buf, lpos, len, lpos - (target - len));
+		return lpos;
 	}
 
 	private int handleEscapeSequence(char[] buf, int lpos, int len, int firstSpecialIdx) {
-		var spec = special;
+		var spec = SPECIAL_128;
 		var sbuf = strBuffer;
 
 		// Handle escaping starting from the first special character
@@ -268,7 +260,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 			int i;
 			for (i = p; i < rem; i++) {
 				c = sbuf[i];
-				if (spec[c]) {
+				if (spec[c & 0x7f] && c < 128) {
 					break;
 				}
 			}
