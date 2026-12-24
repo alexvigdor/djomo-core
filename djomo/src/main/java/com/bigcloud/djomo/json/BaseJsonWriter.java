@@ -24,7 +24,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAccessor;
-import java.util.Arrays;
 import java.util.UUID;
 
 import com.bigcloud.djomo.Models;
@@ -37,6 +36,8 @@ import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
 import com.bigcloud.djomo.internal.DoublePrinter;
 import com.bigcloud.djomo.internal.FloatPrinter;
+import com.bigcloud.djomo.internal.ScalarStringScanner;
+import com.bigcloud.djomo.internal.StringScanner;
 
 /**
  * Base {@link com.bigcloud.djomo.api.Visitor} serializing object models to
@@ -61,13 +62,8 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	private static final char[] FALSE_CHARS = { 'f', 'a', 'l', 's', 'e' };
 	private static final char[] hexchars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e',
 			'f' };
+	private static final StringScanner SCANNER = StringScanner.INSTANCE;
 
-	private static final boolean[] SPECIAL_128 = new boolean[128];
-	static {
-		Arrays.fill(SPECIAL_128, 0, 32, true);
-		SPECIAL_128['"'] = true;
-		SPECIAL_128['\\'] = true;
-	}
 	protected final CharPair buffers;
 	protected final char[] buffer;
 	protected final char[] strBuffer;
@@ -224,20 +220,16 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	}
 
 	private int scanAndEscapeChars(char[] buf, int lpos, int len) {
-		var spec = SPECIAL_128;
 		int target = lpos + len;
-		int start = lpos;
-		for (; lpos < target; lpos++) {
-			char c = buf[lpos];
-			if (spec[c & 0x7f] && c < 128) {
-				return handleEscapeSequence(buf, lpos, len, lpos - start);
-			}
+		int firstSpecial = SCANNER.indexOfSpecial(buf, lpos, len);
+		if (firstSpecial == target) {
+			return target;
 		}
-		return lpos;
+		return handleEscapeSequence(buf, firstSpecial, len, firstSpecial - lpos);
 	}
 
 	private int handleEscapeSequence(char[] buf, int lpos, int len, int firstSpecialIdx) {
-		var spec = SPECIAL_128;
+		var spec = ScalarStringScanner.SPECIAL_128;
 		var sbuf = strBuffer;
 
 		// Handle escaping starting from the first special character

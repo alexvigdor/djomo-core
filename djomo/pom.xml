@@ -74,9 +74,29 @@
 			              <!-- Allows src/main/java24 classes to see package-private types in target/classes under JPMS -->
 			              <arg>--patch-module</arg>
 			              <arg>com.bigcloud.djomo=${project.build.outputDirectory}</arg>
+			              <arg>--add-modules</arg>
+            			  <arg>jdk.incubator.vector</arg>
 			            </compilerArgs>
 			          </configuration>
 			        </execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+				<executions>
+					<execution>
+						<id>test-with-incubator</id>
+						<phase>test</phase>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<argLine>${argLine} --add-modules jdk.incubator.vector</argLine>
+							<reportsDirectory>${project.build.directory}/surefire-reports/incubator</reportsDirectory>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 			<plugin>
@@ -87,7 +107,7 @@
 			    <includes>
 			      <include>**/*Test.java</include>
 			    </includes>
-			    <!-- Points Failsafe at the packaged MRJAR so META-INF/versions/24 is active -->
+				<!-- Points Failsafe at the packaged MRJAR so META-INF/versions/24 is active -->
 			    <classesDirectory>${project.build.directory}/${project.build.finalName}.jar</classesDirectory>
 			  </configuration>
 			  <executions>
