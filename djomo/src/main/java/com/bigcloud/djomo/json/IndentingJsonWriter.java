@@ -21,6 +21,7 @@ import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.api.config.JsonWriterConfig;
+import com.bigcloud.djomo.object.BeanFieldName;
 
 /**
  * A JSON writer producing human-readable, indented output using a configured
@@ -80,6 +81,15 @@ public class IndentingJsonWriter extends BaseJsonWriter {
 
 	public void visitObjectField(Object name) {
 		delimit();
+		if(name instanceof BeanFieldName scs) {
+			String fieldName = scs.getSpacedField();
+			int len = fieldName.length();
+			var lpos = reserve(len);
+			var buf = buffer;
+			fieldName.getChars(0, len, buf, lpos);
+			pos = lpos + len;
+			return;
+		}
 		visitString(name.toString());
 		append(FIELD_SEP);
 	}

@@ -13,24 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *******************************************************************************/
-package com.bigcloud.djomo.json;
+package com.bigcloud.djomo.object;
 
 import java.util.HexFormat;
 
 /**
- * Represents a json-safe char sequence that does not require escaping, for
- * internal djomo use
+ * A BeanFieldName is a special form of char sequence that carries pre-baked
+ * quoted, escaped field names with trailing colons, to optimize serialization
  * 
  * @author Alex Vigdor
  *
  */
-public class SafeString implements SafeCharSequence {
+public class BeanFieldName implements CharSequence {
 	final String str;
+	final String compactFieldStr;
+	final String spacedFieldStr;
 	final int len;
 
-	private SafeString(String source) {
+	private BeanFieldName(String source, String escaped) {
 		str = source;
 		len = source.length();
+		compactFieldStr = "\"" + escaped + "\":";
+		spacedFieldStr = "\"" + escaped + "\" : ";
 	}
 
 	@Override
@@ -45,7 +49,8 @@ public class SafeString implements SafeCharSequence {
 
 	@Override
 	public CharSequence subSequence(int start, int end) {
-		return new SafeString(str.substring(start, end));
+		String subSeq = str.substring(start, end);
+		return new BeanFieldName(subSeq, escape(subSeq).toString());
 	}
 
 	@Override
@@ -63,7 +68,7 @@ public class SafeString implements SafeCharSequence {
 		if (o instanceof String s) {
 			return str.equals(s);
 		}
-		if (o instanceof SafeString s) {
+		if (o instanceof BeanFieldName s) {
 			return str.equals(s.str);
 		}
 		if (o instanceof CharSequence s) {
@@ -80,35 +85,11 @@ public class SafeString implements SafeCharSequence {
 		return false;
 	}
 
-	@Override
-	public int getChars(
-			char[] dst,
-			int dstBegin) {
-		int l = len;
-		str.getChars(0, l, dst, dstBegin);
-		return dstBegin + l;
-	}
-
-	public static CharSequence safeStringFor(String source) {
+	private static StringBuilder escape(CharSequence source) {
 		int len = source.length();
-		if (len > 1024) {
-			return source;
-		}
-		int first = -1;
-		for (int i = 0; i < len; i++) {
-			char c = source.charAt(i);
-			if (c == '\\' || c == '"' || c < 32) {
-				first = i;
-				break;
-			}
-		}
-		if (first == -1)
-			return new SafeString(source); // Fast path: zero allocations if nothing to escape
-
 		HexFormat HEX = HexFormat.of();
 		StringBuilder sb = new StringBuilder(len + 8);
-		sb.append(source, 0, first);
-		for (int i = first; i < len; i++) {
+		for (int i = 0; i < len; i++) {
 			char c = source.charAt(i);
 			if (c < 32) {
 				String sub = switch (c) {
@@ -132,9 +113,29 @@ public class SafeString implements SafeCharSequence {
 				sb.append(c);
 			}
 		}
-		if (sb.length() > 1024) {
+		return sb;
+	}
+
+	public static CharSequence fieldNameFor(String source) {
+		int len = source.length();
+		if (len > 2048) {
 			return source;
 		}
-		return new SafeString(sb.toString());
+		for (int i = 0; i < len; i++) {
+			char c = source.charAt(i);
+			if (c == '\\' || c == '"' || c < 32) {
+				StringBuilder sb = escape(source);
+				return sb.length() < 2048 ? new BeanFieldName(source, sb.toString()) : source;
+			}
+		}
+		return new BeanFieldName(source, source); // Fast path: zero allocations if nothing to escape
+	}
+
+	public String getCompactField() {
+		return compactFieldStr;
+	}
+
+	public String getSpacedField() {
+		return spacedFieldStr;
 	}
 }

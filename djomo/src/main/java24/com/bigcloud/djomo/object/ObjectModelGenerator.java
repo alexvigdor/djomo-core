@@ -56,8 +56,8 @@ import com.bigcloud.djomo.internal.CharSequenceLookup;
  * <p>
  * Writing has a fixed field order (parsing cannot count on one), so the
  * generated subclass also collapses {@code visitFields} into a single unrolled
- * method: an ordered series of {@code visitor.visitObjectField(wkey)} calls
- * with the pre-escaped writer keys captured positionally, followed by each
+ * method: an ordered series of {@code visitor.visitObjectField(key)} calls
+ * with the writer keys captured positionally, followed by each
  * field's value visit dispatched by type - a direct typed visitor call for
  * the standard simple models, and the field model's {@code tryVisit} for
  * everything else. The field model remains fully exposed through
@@ -173,8 +173,8 @@ final class ObjectModelGenerator {
 	 * eliminates the bounds checks and gives the JIT monomorphic field loads -
 	 * the same fixed-field design FixedFieldVisitor uses for the literal models.
 	 */
-	private static String wkeyFieldName(int i) {
-		return "djomoWKey" + i;
+	private static String keyFieldName(int i) {
+		return "djomoKey" + i;
 	}
 
 	private static String writeFieldName(int i) {
@@ -263,17 +263,16 @@ final class ObjectModelGenerator {
 	}
 
 	/**
-	 * The writer-facing key (wkey) of each write-ordered field, in write order.
-	 * The wkey is the pre-escaped form the JSON writer emits without further
-	 * escaping; reading it positionally from this array keeps the generated
-	 * visitFields free of Field indirection on the write path.
+	 * The writer-facing key of each write-ordered field, in write order. The
+	 * field key carries the pre-escaped form the JSON writer emits without
+	 * further escaping; reading it positionally from this array keeps the
+	 * generated visitFields free of Field indirection on the write path.
 	 */
 	static Object[] writerKeys(BaseObjectModel<?> model) {
 		java.util.List<Field> fields = model.fields();
 		Object[] keys = new Object[fields.size()];
 		for (int i = 0; i < keys.length; i++) {
-			Field f = fields.get(i);
-			keys[i] = f instanceof BeanField bf ? bf.wkey : f.key();
+			keys[i] = fields.get(i).key();
 		}
 		return keys;
 	}
@@ -338,8 +337,8 @@ final class ObjectModelGenerator {
 
 	/**
 	 * Emits the collapsed visitFields: one unrolled field sequence in write
-	 * order. Each field issues visitor.visitObjectField(wkey) with the
-	 * pre-escaped writer key loaded from its dedicated instance field, then the
+	 * order. Each field issues visitor.visitObjectField(key) with the
+	 * writer key loaded from its dedicated instance field, then the
 	 * field value's visit, mirroring the field's own visit semantics exactly:
 	 * null-checked typed calls for String/temporal/UUID types, direct unboxed
 	 * typed calls for primitive value types, and the field model's tryVisit for
@@ -354,10 +353,10 @@ final class ObjectModelGenerator {
 				// neither the key nor a value is issued.
 				continue;
 			}
-			// visitor.visitObjectField(this.djomoWKey{i})
+			// visitor.visitObjectField(this.djomoKey{i})
 			cob.aload(2);
 			cob.aload(0);
-			cob.getfield(genDesc, wkeyFieldName(i), ConstantDescs.CD_Object);
+			cob.getfield(genDesc, keyFieldName(i), ConstantDescs.CD_Object);
 			cob.invokeinterface(CD_VISITOR, "visitObjectField", MTD_VISIT_OBJECT_FIELD);
 			// slot 3: Object value = this.djomoWriteField{i}.get(source)
 			cob.aload(0);
@@ -598,7 +597,7 @@ final class ObjectModelGenerator {
 				if (e == VisitEmission.SKIP) {
 					continue;
 				}
-				cb.withField(wkeyFieldName(i), ConstantDescs.CD_Object, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
+				cb.withField(keyFieldName(i), ConstantDescs.CD_Object, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
 				cb.withField(writeFieldName(i), CD_FIELD, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
 				if (e == null) {
 					cb.withField(writeModelName(i), CD_MODEL, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
@@ -637,7 +636,7 @@ final class ObjectModelGenerator {
 						cob.aload(paramTypes.length + 2);
 						pushInt(cob, i);
 						cob.aaload();
-						cob.putfield(genDesc, wkeyFieldName(i), ConstantDescs.CD_Object);
+						cob.putfield(genDesc, keyFieldName(i), ConstantDescs.CD_Object);
 						if (emissions.get(i) == null) {
 							cob.aload(0);
 							cob.aload(paramTypes.length + 1);

@@ -36,7 +36,6 @@ import com.bigcloud.djomo.internal.CharBufferPool;
 import com.bigcloud.djomo.internal.CharBufferPool.CharPair;
 import com.bigcloud.djomo.internal.DoublePrinter;
 import com.bigcloud.djomo.internal.FloatPrinter;
-import com.bigcloud.djomo.internal.ScalarStringScanner;
 import com.bigcloud.djomo.internal.StringScanner;
 
 /**
@@ -138,23 +137,6 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 
 	@Override
 	public void visitString(CharSequence str) {
-		if (str instanceof SafeCharSequence scs) {
-			visitSafeCharSequence(scs);
-		} else {
-			visitStringFast(str);
-		}
-	}
-
-	private void visitSafeCharSequence(SafeCharSequence scs) {
-		var buf = buffer;
-		int lpos = reserve(scs.length() + 2);
-		buf[lpos++] = '"';
-		lpos = scs.getChars(buf, lpos);
-		buf[lpos++] = '"';
-		pos = lpos;
-	}
-
-	private void visitStringFast(CharSequence str) {
 		int len = str.length();
 		var buf = buffer;
 		int roomNeeded = len + 2;
@@ -229,7 +211,6 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	}
 
 	private int handleEscapeSequence(char[] buf, int lpos, int len, int firstSpecialIdx) {
-		var spec = ScalarStringScanner.SPECIAL_128;
 		var sbuf = strBuffer;
 
 		// Handle escaping starting from the first special character
@@ -249,13 +230,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 			lpos = escapeChar(buf, lpos, c);
 
 			// Scan for next special character in sbuf
-			int i;
-			for (i = p; i < rem; i++) {
-				c = sbuf[i];
-				if (spec[c & 0x7f] && c < 128) {
-					break;
-				}
-			}
+			int i = SCANNER.indexOfSpecial(sbuf, p, rem - p);
 
 			if (i > p) {
 				int l = i - p;
@@ -271,6 +246,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 				break;
 			}
 
+			c = sbuf[i];
 			p = i + 1;
 		}
 

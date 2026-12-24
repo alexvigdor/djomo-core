@@ -21,6 +21,7 @@ import com.bigcloud.djomo.api.ObjectModel;
 import com.bigcloud.djomo.api.CharSink;
 import com.bigcloud.djomo.api.VisitorFilterFactory;
 import com.bigcloud.djomo.api.config.JsonWriterConfig;
+import com.bigcloud.djomo.object.BeanFieldName;
 
 /**
  * A ModelVisitor that produces a serialized JSON representation of a Model
@@ -54,9 +55,10 @@ public class JsonWriter extends BaseJsonWriter implements AutoCloseable {
 
 	@Override
 	public void visitObjectField(Object name) {
-		if(name instanceof SafeCharSequence scs) {
-			int len = scs.length();
-			var lpos = reserve(len + 4);
+		if(name instanceof BeanFieldName scs) {
+			String compactFieldName = scs.getCompactField();
+			int len = compactFieldName.length();
+			var lpos = reserve(len + 1);
 			var buf = buffer;
 			if(first) {
 				first = false;
@@ -64,11 +66,8 @@ public class JsonWriter extends BaseJsonWriter implements AutoCloseable {
 			else {
 				buf[lpos++] = ',';
 			}
-			buf[lpos++] = '"';
-			lpos = scs.getChars(buf, lpos);
-			buf[lpos++]= '"';
-			buf[lpos++]=':';
-			pos = lpos;
+			compactFieldName.getChars(0, len, buf, lpos);
+			pos = lpos + len;
 			return;
 		}
 		int p;

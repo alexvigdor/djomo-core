@@ -242,7 +242,7 @@ final class FieldGenerator {
 
 					cob.aload(2);
 					cob.aload(0);
-					cob.getfield(CD_BEAN_FIELD, "wkey", ConstantDescs.CD_Object);
+					cob.getfield(CD_BEAN_FIELD, "key", ConstantDescs.CD_Object);
 					cob.invokeinterface(CD_VISITOR, "visitObjectField",
 							MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
 
