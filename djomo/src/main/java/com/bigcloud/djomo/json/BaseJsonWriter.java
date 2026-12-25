@@ -62,6 +62,14 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 	private static final char[] hexchars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e',
 			'f' };
 	private static final StringScanner SCANNER = StringScanner.INSTANCE;
+	private static final int[] DIGIT_PAIRS = new int[100];
+	static {
+		for (int i = 0; i < 100; i++) {
+			char tens = (char) ('0' + (i / 10));
+			char ones = (char) ('0' + (i % 10));
+			DIGIT_PAIRS[i] = (ones << 16) | tens;
+		}
+	}
 
 	protected final CharPair buffers;
 	protected final char[] buffer;
@@ -353,8 +361,9 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 			long q = value / 100;
 			int r = (int) (value - (q * 100));
 			value = q;
-			buf[--length] = DigitOnes[r];
-			buf[--length] = DigitTens[r];
+			int pair = DIGIT_PAIRS[r];
+			buf[--length] = (char) (pair >>> 16);
+			buf[--length] = (char) pair;
 		}
 		formatIntBytesBackward((int) value, length, small);
 	}
@@ -459,46 +468,21 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		pos = p;
 	}
 
-	// CPD-OFF
-	private static final char[] DigitTens = {
-			'0', '0', '0', '0', '0', '0', '0', '0', '0', '0',
-			'1', '1', '1', '1', '1', '1', '1', '1', '1', '1',
-			'2', '2', '2', '2', '2', '2', '2', '2', '2', '2',
-			'3', '3', '3', '3', '3', '3', '3', '3', '3', '3',
-			'4', '4', '4', '4', '4', '4', '4', '4', '4', '4',
-			'5', '5', '5', '5', '5', '5', '5', '5', '5', '5',
-			'6', '6', '6', '6', '6', '6', '6', '6', '6', '6',
-			'7', '7', '7', '7', '7', '7', '7', '7', '7', '7',
-			'8', '8', '8', '8', '8', '8', '8', '8', '8', '8',
-			'9', '9', '9', '9', '9', '9', '9', '9', '9', '9',
-	};
-
-	private static final char[] DigitOnes = {
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-			'0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-	};
-	// CPD-ON
-
 	private void formatIntBytesBackward(int vInt, int writeIdx, boolean negative) {
 		var buf = this.buffer;
+		var pairs = DIGIT_PAIRS;
 		while (vInt >= 100) {
 			int q = vInt / 100;
 			int r = vInt - (q * 100);
 			vInt = q;
-			buf[--writeIdx] = DigitOnes[r];
-			buf[--writeIdx] = DigitTens[r];
+			int pair = pairs[r];
+			buf[--writeIdx] = (char) (pair >>> 16);
+			buf[--writeIdx] = (char) pair;
 		}
 		if (vInt >= 10) {
-			buf[--writeIdx] = DigitOnes[vInt];
-			buf[--writeIdx] = DigitTens[vInt];
+			int pair = pairs[vInt];
+			buf[--writeIdx] = (char) (pair >>> 16);
+			buf[--writeIdx] = (char) pair;
 		} else {
 			buf[--writeIdx] = (char) ('0' + vInt);
 		}
@@ -620,46 +604,52 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 
 	// max length 18
 	protected final int printLocalTime(char[] buf, int pos, int hour, int minute, int seconds, int nanos) {
-		if (hour < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (hour + 48);
-		} else {
-			buf[pos++] = (char) ((hour / 10) + 48);
-			buf[pos++] = (char) ((hour % 10) + 48);
-		}
-		buf[pos++] = ':';
-		if (minute < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (minute + 48);
-		} else {
-			buf[pos++] = (char) ((minute / 10) + 48);
-			buf[pos++] = (char) ((minute % 10) + 48);
-		}
+		var pairs = DIGIT_PAIRS;
+		int pair = DIGIT_PAIRS[hour];
+		buf[pos] = (char) pair;
+		buf[pos + 1] = (char) (pair >>> 16);
+		buf[pos + 2] = ':';
+		pair = DIGIT_PAIRS[minute];
+		buf[pos + 3] = (char) pair;
+		buf[pos + 4] = (char) (pair >>> 16);
+		pos += 5;
 		if (seconds > 0 || nanos > 0) {
-			buf[pos++] = ':';
-			if (seconds < 10) {
-				buf[pos++] = '0';
-				buf[pos++] = (char) (seconds + 48);
-			} else {
-				buf[pos++] = (char) ((seconds / 10) + 48);
-				buf[pos++] = (char) ((seconds % 10) + 48);
-			}
+			buf[pos] = ':';
+			pair = DIGIT_PAIRS[seconds];
+			buf[pos + 1] = (char) pair;
+			buf[pos + 2] = (char) (pair >>> 16);
+			pos += 3;
 			if (nanos > 0) {
 				buf[pos++] = '.';
-				boolean sig = false;
-				int sigdigits = 9;
-				int c;
-				for (int i = 8; i >= 0; i--) {
-					c = nanos % 10;
-					nanos /= 10;
-					if (c == 0 && !sig) {
-						--sigdigits;
-						continue;
+				int sigEnd = 0;
+				int idx = pos + 9;
+
+				// Process 4 pairs (8 digits) from right to left
+				for (int p = 0; p < 4; p++) {
+					int q = nanos / 100;
+					int r = nanos - (q * 100);
+					nanos = q;
+					pair = pairs[r];
+					char ones = (char) (pair >>> 16);
+					char tens = (char) pair;
+					buf[--idx] = ones;
+					if (sigEnd == 0 && ones != '0') {
+						sigEnd = idx + 1;
 					}
-					buf[pos + i] = (char) (c + 48);
-					sig = true;
+					buf[--idx] = tens;
+					if (sigEnd == 0 && tens != '0') {
+						sigEnd = idx + 1;
+					}
 				}
-				pos += sigdigits;
+
+				// 9th (most significant) digit (0..9)
+				char first = (char) (nanos + '0');
+				buf[--idx] = first;
+				if (sigEnd == 0 && first != '0') {
+					sigEnd = idx + 1;
+				}
+
+				pos = sigEnd;
 			}
 		}
 		return pos;
@@ -677,28 +667,31 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		if (year > 9999) {
 			digits = year <= 99999 ? 5 : year <= 999999 ? 6 : year <= 9999999 ? 7 : year <= 99999999 ? 8 : 9;
 		}
-		for (int i = digits - 1; i >= 0; i--) {
-			buf[pos + i] = (char) ((year % 10) + 48);
-			year /= 10;
+		int end = pos + digits;
+		var pairs = DIGIT_PAIRS;
+		int pair = pairs[year % 100];
+		buf[end - 2] = (char) pair;
+		buf[end - 1] = (char) (pair >>> 16);
+		pair = pairs[year / 100 % 100];
+		buf[end - 4] = (char) pair;
+		buf[end - 3] = (char) (pair >>> 16);
+		if(digits > 4) {
+			year /= 10000;
+			for(int i = end - 5; i >= pos; i--) {
+				buf[i] = (char) ((year % 10) + 48);
+				year /= 10;
+			}
 		}
-		pos += digits;
-		buf[pos++] = '-';
-		if (month < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (month + 48);
-		} else {
-			buf[pos++] = '1';
-			buf[pos++] = (char) (month + 38);
-		}
-		buf[pos++] = '-';
-		if (day < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (day + 48);
-		} else {
-			buf[pos++] = (char) ((day / 10) + 48);
-			buf[pos++] = (char) ((day % 10) + 48);
-		}
-		return pos;
+		pos = end;
+		buf[pos] = '-';
+		pair = pairs[month];
+		buf[pos + 1] = (char) pair;
+		buf[pos + 2] = (char) (pair >>> 16);
+		buf[pos + 3] = '-';
+		pair = pairs[day];
+		buf[pos + 4] = (char) pair;
+		buf[pos + 5] = (char) (pair >>> 16);
+		return pos + 6;
 	}
 
 	// max-length 9
@@ -714,32 +707,23 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 			buf[pos++] = '+';
 		}
 		int hours = totalSeconds / 3600;
-		if (hours < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (hours + 48);
-		} else {
-			buf[pos++] = (char) ((hours / 10) + 48);
-			buf[pos++] = (char) ((hours % 10) + 48);
-		}
+		var pairs = DIGIT_PAIRS;
+		int pair = pairs[hours];
+		buf[pos] = (char) pair;
+		buf[pos + 1] = (char) (pair >>> 16);
 		int minutes = totalSeconds % 3600 / 60;
-		buf[pos++] = ':';
-		if (minutes < 10) {
-			buf[pos++] = '0';
-			buf[pos++] = (char) (minutes + 48);
-		} else {
-			buf[pos++] = (char) ((minutes / 10) + 48);
-			buf[pos++] = (char) ((minutes % 10) + 48);
-		}
+		buf[pos + 2] = ':';
+		pair = pairs[minutes];
+		buf[pos + 3] = (char) pair;
+		buf[pos + 4] = (char) (pair >>> 16);
+		pos +=5;
 		int seconds = totalSeconds % 60;
 		if (seconds > 0) {
-			buf[pos++] = ':';
-			if (seconds < 10) {
-				buf[pos++] = '0';
-				buf[pos++] = (char) (seconds + 48);
-			} else {
-				buf[pos++] = (char) ((seconds / 10) + 48);
-				buf[pos++] = (char) ((seconds % 10) + 48);
-			}
+			buf[pos] = ':';
+			pair = pairs[seconds];
+			buf[pos + 1] = (char) pair;
+			buf[pos + 2] = (char) (pair >>> 16);
+			pos +=3;
 		}
 		return pos;
 	}
