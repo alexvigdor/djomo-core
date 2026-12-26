@@ -18,11 +18,9 @@ package com.bigcloud.djomo.io;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
-import java.lang.foreign.MemorySegment;
-import java.lang.foreign.ValueLayout;
-import java.nio.ByteOrder;
 import java.nio.charset.MalformedInputException;
 
+import com.bigcloud.djomo.internal.AsciiDecoder;
 import com.bigcloud.djomo.internal.ByteBufferPool;
 
 /**
@@ -43,17 +41,13 @@ import com.bigcloud.djomo.internal.ByteBufferPool;
  * one, and returns the pooled buffer, so a reader cannot leak its stream or buffer.
  */
 public class Utf8StreamReader extends Reader {
-	private static final ValueLayout.OfLong LONG_LE =
-			ValueLayout.JAVA_LONG_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+	private static final AsciiDecoder DECODER = AsciiDecoder.INSTANCE;
 
 	private final byte[] utf8Buffer;
-	private final MemorySegment ubufSeg;
 	final InputStream stream;
 	private boolean pooled;
 	private boolean eof;
 
-	private char[] lastCbuf;
-	private MemorySegment cbufSeg;
 
 	int pointer = 0;
 	int limit = 0;
@@ -65,14 +59,12 @@ public class Utf8StreamReader extends Reader {
 	public Utf8StreamReader(InputStream stream) {
 		this.stream = stream;
 		this.utf8Buffer = ByteBufferPool.acquire();
-		this.ubufSeg = MemorySegment.ofArray(utf8Buffer);
 		this.pooled = true;
 	}
 
 	public Utf8StreamReader(byte[] data) {
 		this.stream = null;
 		this.utf8Buffer = data;
-		this.ubufSeg = MemorySegment.ofArray(data);
 		this.limit = data.length;
 		this.pooled = false;
 	}
@@ -84,21 +76,6 @@ public class Utf8StreamReader extends Reader {
 		}
 	}
 
-	private static long unpackLo(long w) {
-		// Spread 4 ascii bytes b0..b3 (the low 32 bits of w, little-endian, b0 at offset 0)
-		// into char lanes: [b0, 0, b1, 0, b2, 0, b3, 0]
-		long x = w & 0x00000000FFFFFFFFL;
-		x = (x | (x << 16)) & 0x0000FFFF0000FFFFL;
-		return (x | (x << 8)) & 0x00FF00FF00FF00FFL;
-	}
-
-	private static long unpackHi(long w) {
-		// Spread 4 ascii bytes b4..b7 (the high 32 bits of w, little-endian, b4 at offset 4)
-		// into char lanes: [b4, 0, b5, 0, b6, 0, b7, 0]
-		long x = w >>> 32;
-		x = (x | (x << 16)) & 0x0000FFFF0000FFFFL;
-		return (x | (x << 8)) & 0x00FF00FF00FF00FFL;
-	}
 	// CPD-OFF
 	@Override
 	public int read(char[] cbuf, int off, int len) throws IOException {
@@ -106,8 +83,6 @@ public class Utf8StreamReader extends Reader {
 			return 0;
 		}
 		final byte[] ubuf = utf8Buffer;
-		final MemorySegment uSeg = ubufSeg;
-		final MemorySegment cSeg = (cbuf == lastCbuf) ? cbufSeg : (cbufSeg = MemorySegment.ofArray(lastCbuf = cbuf));
 
 		int p = pointer;
 		int lim = limit;
@@ -185,45 +160,16 @@ public class Utf8StreamReader extends Reader {
 		while (wrote < len && p < lim) {
 			int max = Math.min(len - wrote, lim - p);
 
-			// 2a. 16-byte unrolled SWAR ASCII fast path
-			if (max >= 16) {
-				long uOff = p;
-				long cOff = (long) off << 1;
-				long uEnd16 = p + (max & ~15);
-
-				while (uOff < uEnd16) {
-					long w0 = uSeg.get(LONG_LE, uOff);
-					long w1 = uSeg.get(LONG_LE, uOff + 8L);
-					if (((w0 | w1) & 0x8080808080808080L) != 0L) {
-						break;
-					}
-					cSeg.set(LONG_LE, cOff, unpackLo(w0));
-					cSeg.set(LONG_LE, cOff + 8L, unpackHi(w0));
-					cSeg.set(LONG_LE, cOff + 16L, unpackLo(w1));
-					cSeg.set(LONG_LE, cOff + 24L, unpackHi(w1));
-					uOff += 16L;
-					cOff += 32L;
+			// 2a. Vectorized / SWAR + scalar tail ASCII fast path
+			int ascii = DECODER.decodeAscii(ubuf, p, cbuf, off, max);
+			if (ascii > 0) {
+				p += ascii;
+				off += ascii;
+				wrote += ascii;
+				if (ascii == max) {
+					continue;
 				}
-
-				int consumed = (int) (uOff - p);
-				p += consumed;
-				off += consumed;
-				wrote += consumed;
-				max -= consumed;
-			}
-
-			// 2b. Single 8-byte SWAR tail check (catches remaining 8..15 bytes or the clean half of a 16-byte break)
-			if (max >= 8) {
-				long w = uSeg.get(LONG_LE, p);
-				if ((w & 0x8080808080808080L) == 0L) {
-					long cOff = (long) off << 1;
-					cSeg.set(LONG_LE, cOff, unpackLo(w));
-					cSeg.set(LONG_LE, cOff + 8L, unpackHi(w));
-					p += 8;
-					off += 8;
-					wrote += 8;
-					max -= 8;
-				}
+				max -= ascii;
 			}
 
 			// 2c. Scalar ASCII & inline multi-byte fast path
