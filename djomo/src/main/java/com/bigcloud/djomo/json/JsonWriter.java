@@ -55,39 +55,18 @@ public class JsonWriter extends BaseJsonWriter implements AutoCloseable {
 
 	@Override
 	public void visitObjectField(Object name) {
-		if(name instanceof BeanFieldName scs) {
-			String compactFieldName = scs.getCompactField();
-			int len = compactFieldName.length();
-			var lpos = reserve(len + 1);
-			var buf = buffer;
-			if(first) {
-				first = false;
-			}
-			else {
-				buf[lpos++] = ',';
-			}
-			compactFieldName.getChars(0, len, buf, lpos);
-			pos = lpos + len;
-			return;
-		}
-		int p;
-		char[] buf = buffer;
 		if (!first) {
-			p = reserve(1);
-			buf[p] = ',';
-			pos = p + 1;
+			append(',');
 		} else {
 			first = false;
 		}
-		if(name instanceof CharSequence cs) {
-			visitString(cs);
+		if (name instanceof BeanFieldName scs) {
+			String compactFieldName = scs.getCompactField();
+			appendBareToken(compactFieldName);
+		} else {
+			visitString(name instanceof CharSequence cs ? cs : name.toString());
+			append(':');
 		}
-		else {
-			visitString(name.toString());
-		}
-		p = reserve(1);
-		buf[p] = ':';
-		pos = p + 1;
 	}
 
 	@Override

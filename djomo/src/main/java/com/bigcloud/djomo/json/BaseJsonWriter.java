@@ -53,12 +53,8 @@ import com.bigcloud.djomo.internal.StringScanner;
  */
 public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseable {
 	public static final int BUF_LEN = CharBufferPool.IO_BUFFER_SIZE;
-	private static final char[] MIN_LONG_CHARS = { '-', '9', '2', '2', '3', '3', '7', '2', '0', '3', '6', '8', '5', '4',
-			'7', '7', '5', '8', '0', '8' };
-	private static final char[] MIN_INT_CHARS = { '-', '2', '1', '4', '7', '4', '8', '3', '6', '4', '8' };
-	private static final char[] NULL_CHARS = { 'n', 'u', 'l', 'l' };
-	private static final char[] TRUE_CHARS = { 't', 'r', 'u', 'e' };
-	private static final char[] FALSE_CHARS = { 'f', 'a', 'l', 's', 'e' };
+	private static final String MIN_LONG_STRING = String.valueOf(Long.MIN_VALUE);
+	private static final String MIN_INT_STRING = String.valueOf(Integer.MIN_VALUE);
 	private static final char[] hexchars = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e',
 			'f' };
 	private static final StringScanner SCANNER = StringScanner.INSTANCE;
@@ -110,37 +106,43 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		pos = p + 1;
 	}
 
-	protected final void append(char[] chars) {
-		int cl = chars.length;
-		int p = reserve(cl);
-		System.arraycopy(chars, 0, buffer, p, cl);
-		pos = p + cl;
-	}
-
 	/**
 	 * Append the characters of a token directly to the output, without quoting or
 	 * escaping, chunking across buffer boundaries as needed.
 	 */
-	private void appendBareToken(String token) {
-		int len = token.length();
-		int start = 0;
-		while (true) {
-			int room = BUF_LEN - pos;
-			int copy = Math.min(room, len - start);
-			token.getChars(start, start + copy, buffer, pos);
-			pos += copy;
-			start += copy;
-			if (start == len) {
-				return;
-			}
-			sink.next(pos);
-			pos = 0;
+	protected final void appendBareToken(String token) {
+		final int len = token.length();
+		final var buffer = this.buffer;
+		int p = pos;
+		int room = BUF_LEN - p;
+		if (room >= len) {
+			token.getChars(0, len, buffer, p);
+			pos = p + len;
+		} else {
+			appendBareTokenLoop(token, len, buffer, room, p);
 		}
+	}
+
+	protected final void appendBareTokenLoop(String token, int len, char[] buffer, int room, int p) {
+		int offset = 0;
+		while (offset < len) {
+			if (room == 0) {
+				sink.next(BUF_LEN);
+				p = 0;
+				room = BUF_LEN;
+			}
+			int rem = len - offset;
+			int copy = rem < room ? rem : room;
+			token.getChars(offset, offset += copy, buffer, p);
+			p += copy;
+			room -= copy;
+		}
+		pos = p;
 	}
 
 	@Override
 	public void visitNull() {
-		append(NULL_CHARS);
+		appendBareToken("null");
 	}
 
 	@Override
@@ -325,7 +327,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 				return;
 			}
 			if (value == Integer.MIN_VALUE) {
-				append(MIN_INT_CHARS);
+				appendBareToken(MIN_INT_STRING);
 				return;
 			}
 			value = -value;
@@ -347,7 +349,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 				return;
 			}
 			if (value == Long.MIN_VALUE) {
-				append(MIN_LONG_CHARS);
+				appendBareToken(MIN_LONG_STRING);
 				return;
 			}
 			value = -value;
@@ -408,11 +410,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 
 	@Override
 	public void visitBoolean(boolean value) {
-		if (value) {
-			append(TRUE_CHARS);
-		} else {
-			append(FALSE_CHARS);
-		}
+		appendBareToken(value ? "true" : "false");
 	}
 
 	@Override
@@ -663,10 +661,7 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		} else if (year > 9999) {
 			buf[pos++] = '+';
 		}
-		int digits = 4;
-		if (year > 9999) {
-			digits = year <= 99999 ? 5 : year <= 999999 ? 6 : year <= 9999999 ? 7 : year <= 99999999 ? 8 : 9;
-		}
+		final int digits = year < 9999 ? 4 : stringSize(year);
 		int end = pos + digits;
 		var pairs = DIGIT_PAIRS;
 		int pair = pairs[year % 100];

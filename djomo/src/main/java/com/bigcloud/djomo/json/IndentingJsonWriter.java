@@ -28,7 +28,7 @@ import com.bigcloud.djomo.object.BeanFieldName;
  * indent string; see {@link com.bigcloud.djomo.Json#write(Object, java.io.Writer, String, com.bigcloud.djomo.api.VisitorFilterFactory...)}.
  */
 public class IndentingJsonWriter extends BaseJsonWriter {
-	private static final char[] FIELD_SEP = { ' ', ':', ' ' };
+	private static final String FIELD_SEP = " : ";
 	private final char[] indent;
 	private int depth = 0;
 
@@ -83,15 +83,11 @@ public class IndentingJsonWriter extends BaseJsonWriter {
 		delimit();
 		if(name instanceof BeanFieldName scs) {
 			String fieldName = scs.getSpacedField();
-			int len = fieldName.length();
-			var lpos = reserve(len);
-			var buf = buffer;
-			fieldName.getChars(0, len, buf, lpos);
-			pos = lpos + len;
+			appendBareToken(fieldName);
 			return;
 		}
 		visitString(name.toString());
-		append(FIELD_SEP);
+		appendBareToken(FIELD_SEP);
 	}
 
 	public void visitListItem() {
