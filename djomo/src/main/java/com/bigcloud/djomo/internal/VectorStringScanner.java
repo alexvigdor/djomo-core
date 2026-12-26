@@ -23,6 +23,7 @@ import jdk.incubator.vector.VectorSpecies;
 public final class VectorStringScanner implements StringScanner {
 	private static final VectorSpecies<Short> SPECIES = ShortVector.SPECIES_PREFERRED;
 	private static final int STEP = SPECIES.length();
+	private static final int STEP2 = STEP * 2;
 	private static final ShortVector V_ZERO = ShortVector.zero(SPECIES);
 	private static final ShortVector V_QUOTE = ShortVector.broadcast(SPECIES, (short) '"');
 	private static final ShortVector V_SLASH = ShortVector.broadcast(SPECIES, (short) '\\');
@@ -30,8 +31,26 @@ public final class VectorStringScanner implements StringScanner {
 	@Override
 	public int indexOfSpecial(char[] buf, int lpos, int len) {
 		int target = lpos + len;
-		int vecLimit = target - STEP;
+		// 1. 16-char double-wide loop (1 anyTrue() reduction per 16 chars)
+		int vecLimit2 = target - STEP2;
+		for (; lpos <= vecLimit2; lpos += STEP2) {
+			ShortVector v0 = ShortVector.fromCharArray(SPECIES, buf, lpos);
+			ShortVector v1 = ShortVector.fromCharArray(SPECIES, buf, lpos + STEP);
 
+			VectorMask<Short> m0 = v0.lanewise(VectorOperators.LSHR, 5).eq(V_ZERO)
+					.or(v0.eq(V_QUOTE))
+					.or(v0.eq(V_SLASH));
+			VectorMask<Short> m1 = v1.lanewise(VectorOperators.LSHR, 5).eq(V_ZERO)
+					.or(v1.eq(V_QUOTE))
+					.or(v1.eq(V_SLASH));
+
+			if (m0.or(m1).anyTrue()) {
+				return m0.anyTrue() ? lpos + m0.firstTrue() : lpos + STEP + m1.firstTrue();
+			}
+		}
+
+		// 2. Single-vector step for remaining 8..15 chars
+		int vecLimit = target - STEP;
 		for (; lpos <= vecLimit; lpos += STEP) {
 			ShortVector v = ShortVector.fromCharArray(SPECIES, buf, lpos);
 			VectorMask<Short> m = v.lanewise(VectorOperators.LSHR, 5).eq(V_ZERO)
@@ -42,6 +61,7 @@ public final class VectorStringScanner implements StringScanner {
 			}
 		}
 
+		// 3. Scalar tail for remaining 0..7 chars
 		var spec = ScalarStringScanner.SPECIAL_128;
 		for (; lpos < target; lpos++) {
 			char c = buf[lpos];

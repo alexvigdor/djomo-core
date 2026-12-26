@@ -23,18 +23,40 @@ import jdk.incubator.vector.VectorSpecies;
 public final class VectorAsciiDecoder implements AsciiDecoder {
 	private static final VectorSpecies<Byte> B_SPECIES = ByteVector.SPECIES_PREFERRED;
 	private static final VectorSpecies<Short> S_SPECIES = ShortVector.SPECIES_PREFERRED;
-	private static final int STEP = B_SPECIES.length();       // 16 on NEON, 32 on AVX2
-	private static final int S_STEP = S_SPECIES.length();     // 8 on NEON, 16 on AVX2
+	private static final int STEP = B_SPECIES.length();       // 16 on NEON
+	private static final int STEP2 = STEP * 2;                // 32 on NEON
+	private static final int S_STEP = S_SPECIES.length();     // 8 on NEON
 	private static final ByteVector V_ZERO = ByteVector.zero(B_SPECIES);
 
 	@Override
 	public int decodeAscii(byte[] ubuf, int uOff, char[] cbuf, int cOff, int len) {
 		int i = 0;
-		int limit = len - STEP;
 
+		// 1. 32-byte unrolled loop (1 anyTrue() check per 32 bytes)
+		int limit2 = len - STEP2;
+		for (; i <= limit2; i += STEP2) {
+			ByteVector v0 = ByteVector.fromArray(B_SPECIES, ubuf, uOff + i);
+			ByteVector v1 = ByteVector.fromArray(B_SPECIES, ubuf, uOff + i + STEP);
+
+			if (v0.or(v1).lt(V_ZERO).anyTrue()) {
+				break;
+			}
+
+			ShortVector s0 = (ShortVector) v0.convertShape(VectorOperators.B2S, S_SPECIES, 0);
+			ShortVector s1 = (ShortVector) v0.convertShape(VectorOperators.B2S, S_SPECIES, 1);
+			ShortVector s2 = (ShortVector) v1.convertShape(VectorOperators.B2S, S_SPECIES, 0);
+			ShortVector s3 = (ShortVector) v1.convertShape(VectorOperators.B2S, S_SPECIES, 1);
+
+			s0.intoCharArray(cbuf, cOff + i);
+			s1.intoCharArray(cbuf, cOff + i + S_STEP);
+			s2.intoCharArray(cbuf, cOff + i + STEP);
+			s3.intoCharArray(cbuf, cOff + i + STEP + S_STEP);
+		}
+
+		// 2. 16-byte step (handles remaining 16..31 bytes or clean first half of a 32-byte break)
+		int limit = len - STEP;
 		for (; i <= limit; i += STEP) {
 			ByteVector v = ByteVector.fromArray(B_SPECIES, ubuf, uOff + i);
-			// In signed byte, ASCII is 0..127 (>= 0); any negative byte has bit 7 set
 			if (v.lt(V_ZERO).anyTrue()) {
 				break;
 			}
@@ -44,7 +66,7 @@ public final class VectorAsciiDecoder implements AsciiDecoder {
 			s1.intoCharArray(cbuf, cOff + i + S_STEP);
 		}
 
-		// Scalar tail for remaining 0..15 bytes (or exact non-ASCII stop point)
+		// 3. Scalar tail (remaining 0..15 bytes or exact non-ASCII stop point)
 		for (; i < len; i++) {
 			byte b = ubuf[uOff + i];
 			if (b < 0) {
@@ -55,3 +77,4 @@ public final class VectorAsciiDecoder implements AsciiDecoder {
 		return i;
 	}
 }
+
