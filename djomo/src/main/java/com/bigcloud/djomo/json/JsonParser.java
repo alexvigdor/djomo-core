@@ -59,7 +59,8 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 	 * characters) {@link #seekChar(char[], char)} and {@link #hasValue()} will skip
 	 * before giving up and throwing a {@link ModelException}. A stream consisting
 	 * only of non-token characters (for example, a maliciously endless input) would
-	 * otherwise pin those methods forever.
+	 * otherwise pin those methods forever.  This is a minimum boundary and may skew
+	 * by a buffer length.
 	 */
 	private static final int SEEK_LIMIT = 10_000;
 
@@ -106,14 +107,15 @@ public class JsonParser extends BaseParser implements Parser, AutoCloseable {
 		int limit = SEEK_LIMIT;
 		while (true) {
 			int wp = inputLength;
-			for (; rp < wp; rp++) {
-				if (buf[rp] > 32) {
-					readPosition = rp;
+			int i = rp;
+			for (; i < wp; i++) {
+				if (buf[i] > 32) {
+					readPosition = i;
 					return true;
 				}
 			}
 			// no token in this buffer; account for the characters skipped
-			if ((limit -= wp) < 0) {
+			if ((limit -= (i - rp)) < 0) {
 				throw new ModelException("No token found after " + SEEK_LIMIT + " characters");
 			}
 			if (!refill()) {
