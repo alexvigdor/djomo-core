@@ -375,7 +375,7 @@ public class Json {
 	 */
 	public <T> Stream<T> readStream(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
 		Model<T> model = models.get(type);
-		return readStream(newJsonParser(in, filters), model).map(type.getStaticType()::cast);
+		return readStream(newJsonParser(in, filters), model);
 	}
 
 	private <T> Stream<T> readStream(JsonParser parser, Model<T> model) {

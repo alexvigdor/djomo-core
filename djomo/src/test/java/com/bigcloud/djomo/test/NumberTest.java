@@ -15,7 +15,11 @@
  *******************************************************************************/
 package com.bigcloud.djomo.test;
 
+import static org.testng.Assert.assertEquals;
+
 import java.io.IOException;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -267,6 +271,46 @@ public class NumberTest {
 				filtered = e.getClass();
 			}
 			Assert.assertEquals(filtered, direct, tok);
+		}
+	}
+
+	@Test
+	public void testIntegerStream() {
+		int[] ints = { -1, 1, -12, 12, -123, 123, -1234, 1234, -12345, 124345, -123456, 123456, -12345657, 1234567,
+				-12345678, 12345678, -123456789, 123456789, -1234567890, 1234567890, -214_748_363, 214_748_363,
+				214_748_3639, -214_748_3639, -214_748_3643, 214_748_3643, Integer.MAX_VALUE };
+		StringWriter sw = new StringWriter();
+		for (var i : ints) {
+			sw.append(String.valueOf(i) + "\n");
+		}
+		try (var stream = json.readStream(new StringReader(sw.toString()), int.class)) {
+			assertEquals(stream.toArray(), Arrays.stream(ints).boxed().toArray());
+		}
+		try (var stream = json.readStream(new DripReader(new StringReader(sw.toString()), 1), int.class)) {
+			assertEquals(stream.toArray(), Arrays.stream(ints).boxed().toArray());
+		}
+	}
+
+	@Test
+	public void testLongStream() {
+		long[] longs = { -1, 1, -12, 12, -123, 123, -1234, 1234, -12345, 124345, -123456, 123456, -12345657, 1234567,
+				-12345678, 12345678, -123456789, 123456789, -1234567890, 1234567890,
+				-12345678901l, 12345678901l, -123456789012l, 123456789012l, -1234567890123l, 1234567890123l,
+				-12345678901234l, 12345678901234l, -123456789012345l, 123456789012345l,
+				-1234567890123456l, 1234567890123456l, -12345678901234567l, 12345678901234567l,
+				-123456789012345678l, 123456789012345678l, -1234567890123456789l, 1234567890123456789l,
+				-1234567890123456789l, 1234567890123456789l, -922_337_203_685_477_5799l, 922_337_203_685_477_5799l,
+				-922_337_203_685_477_5801l, 922_337_203_685_477_5801l,
+				Long.MAX_VALUE };
+		StringWriter sw = new StringWriter();
+		for (var i : longs) {
+			sw.append(String.valueOf(i) + "\n");
+		}
+		try (var stream = json.readStream(new StringReader(sw.toString()), long.class)) {
+			assertEquals(stream.toArray(), Arrays.stream(longs).boxed().toArray());
+		}
+		try (var stream = json.readStream(new DripReader(new StringReader(sw.toString()), 1), long.class)) {
+			assertEquals(stream.toArray(), Arrays.stream(longs).boxed().toArray());
 		}
 	}
 

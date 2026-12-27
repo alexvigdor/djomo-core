@@ -17,6 +17,9 @@ package com.bigcloud.djomo.test;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -41,8 +44,11 @@ import com.bigcloud.djomo.api.Filters;
 import com.bigcloud.djomo.api.ListModel;
 import com.bigcloud.djomo.api.Model;
 import com.bigcloud.djomo.api.ObjectModel;
+import com.bigcloud.djomo.api.ParserFilter;
 import com.bigcloud.djomo.api.ParserFilterFactory;
+import com.bigcloud.djomo.api.TemporalType;
 import com.bigcloud.djomo.api.Visitor;
+import com.bigcloud.djomo.api.VisitorFilter;
 import com.bigcloud.djomo.api.parsers.TemporalParser;
 import com.bigcloud.djomo.api.parsers.UuidParser;
 import com.bigcloud.djomo.api.visitors.ListVisitor;
@@ -413,6 +419,39 @@ public class FilterTest {
 		Instant when;
 	}
 
+	@Value
+	@Builder
+	public static class MixedTemporalDoc {
+		Instant when;
+		LocalDate day;
+	}
+
+	static byte[] uuidBytes(UUID uuid) {
+		return java.nio.ByteBuffer.allocate(16)
+				.putLong(uuid.getMostSignificantBits())
+				.putLong(uuid.getLeastSignificantBits())
+				.array();
+	}
+
+	/**
+	 * Named implementation of a typed temporal filter; its concrete type
+	 * parameter (Instant) is resolvable via ConcreteType, so the untyped
+	 * newVisitorFilter() factory produces a filter bounded to Instant.
+	 */
+	static class TruncatingInstantVisitor implements TemporalVisitor<Instant> {
+		final List<Instant> seen;
+
+		TruncatingInstantVisitor(List<Instant> seen) {
+			this.seen = seen;
+		}
+
+		@Override
+		public void visitTemporal(Instant time, Visitor visitor) {
+			seen.add(time);
+			visitor.visitTemporal(time.truncatedTo(ChronoUnit.SECONDS));
+		}
+	}
+
 	@Test
 	public void testDedicatedLanes() throws IOException {
 		// UUID and temporal values flow through dedicated visitor and parser
@@ -454,6 +493,180 @@ public class FilterTest {
 		Assert.assertEquals(seenParseUuids, List.of(id));
 		Assert.assertEquals(seenParseTimes, List.of(when));
 		Assert.assertEquals(roundTrip, doc);
+	}
+
+	@Test
+	public void testTypedTemporalVisitorFilter() throws IOException {
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LocalDate day = LocalDate.of(2024, 5, 31);
+		MixedTemporalDoc doc = MixedTemporalDoc.builder().when(when).day(day).build();
+		// a named implementation of TemporalVisitor<Instant> resolves its type
+		// parameter, so the filter is bounded to Instant: it intercepts and
+		// rewrites Instant values, while other temporal types pass through
+		// untouched
+		List<Instant> seen = new ArrayList<>();
+		String str = json.toString(doc, new TruncatingInstantVisitor(seen));
+		Assert.assertEquals(seen, List.of(when));
+		MixedTemporalDoc roundTrip = json.fromString(str, MixedTemporalDoc.class);
+		Assert.assertEquals(roundTrip, MixedTemporalDoc.builder()
+				.when(when.truncatedTo(ChronoUnit.SECONDS))
+				.day(day)
+				.build());
+	}
+
+	@Test
+	public void testTypedTemporalParserFilter() throws IOException {
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LocalDate day = LocalDate.of(2024, 5, 31);
+		MixedTemporalDoc doc = MixedTemporalDoc.builder().when(when).day(day).build();
+		String str = json.toString(doc);
+		// a filter bounded via newParserFilter(Class) intercepts only Instant
+		// values, rewriting them while the LocalDate passes through
+		List<Instant> seen = new ArrayList<>();
+		TemporalParser<Instant> temporalParser = (type, parser) -> {
+			Assert.assertEquals(type, TemporalType.INSTANT);
+			Instant value = parser.parseTemporal(type);
+			seen.add(value);
+			return value.truncatedTo(ChronoUnit.SECONDS);
+		};
+		ParserFilterFactory bounded = () -> temporalParser.newParserFilter(Instant.class);
+		MixedTemporalDoc roundTrip = json.fromString(str, MixedTemporalDoc.class, bounded);
+		Assert.assertEquals(seen, List.of(when));
+		Assert.assertEquals(roundTrip, MixedTemporalDoc.builder()
+				.when(when.truncatedTo(ChronoUnit.SECONDS))
+				.day(day)
+				.build());
+	}
+
+	@Test
+	public void testUntypedTemporalFilterCoversAllTemporalTypes() throws IOException {
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LocalDate day = LocalDate.of(2024, 5, 31);
+		MixedTemporalDoc doc = MixedTemporalDoc.builder().when(when).day(day).build();
+		// a lambda assigned to a typed TemporalVisitor variable is still an
+		// untyped filter at runtime: it intercepts every temporal value in the
+		// stream, whatever its concrete type
+		List<TemporalAccessor> seen = new ArrayList<>();
+		TemporalVisitor<TemporalAccessor> temporalVisitor = (value, visitor) -> {
+			seen.add(value);
+			visitor.visitTemporal(value);
+		};
+		String str = json.toString(doc, temporalVisitor);
+		Assert.assertEquals(seen.size(), 2);
+		Assert.assertTrue(seen.contains(when));
+		Assert.assertTrue(seen.contains(day));
+		MixedTemporalDoc roundTrip = json.fromString(str, MixedTemporalDoc.class);
+		Assert.assertEquals(roundTrip, doc);
+	}
+
+	@Test
+	public void testBoundedTemporalFiltersViaFiltersHelper() throws IOException {
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LocalDate day = LocalDate.of(2024, 5, 31);
+		MixedTemporalDoc doc = MixedTemporalDoc.builder().when(when).day(day).build();
+		// the Filters helper methods bounded by concrete type produce filters
+		// that intercept only Instant values, on both the visitor and parser
+		// lanes
+		List<Instant> seen = new ArrayList<>();
+		TemporalVisitor<Instant> temporalVisitor = (value, visitor) -> {
+			seen.add(value);
+			visitor.visitTemporal(value.truncatedTo(ChronoUnit.SECONDS));
+		};
+		VisitorFilter visitorFilter = Filters.visitTemporal(Instant.class, temporalVisitor);
+		String str = json.toString(doc, visitorFilter);
+		Assert.assertEquals(seen, List.of(when));
+		List<Instant> seenParse = new ArrayList<>();
+		TemporalParser<Instant> temporalParser = (type, parser) -> {
+			Assert.assertEquals(type, TemporalType.INSTANT);
+			Instant value = parser.parseTemporal(type);
+			seenParse.add(value);
+			return value.truncatedTo(ChronoUnit.SECONDS);
+		};
+		ParserFilter parserFilter = Filters.parseTemporal(Instant.class, temporalParser);
+		MixedTemporalDoc roundTrip = json.fromString(str, MixedTemporalDoc.class, parserFilter);
+		// the visitor filter already truncated the serialized value, so the
+		// parse filter sees the truncated instant
+		Assert.assertEquals(seenParse, List.of(when.truncatedTo(ChronoUnit.SECONDS)));
+		Assert.assertEquals(roundTrip, MixedTemporalDoc.builder()
+				.when(when.truncatedTo(ChronoUnit.SECONDS))
+				.day(day)
+				.build());
+	}
+
+	@Test
+	public void testUntypedTemporalFiltersViaFiltersHelper() throws IOException {
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LocalDate day = LocalDate.of(2024, 5, 31);
+		MixedTemporalDoc doc = MixedTemporalDoc.builder().when(when).day(day).build();
+		// the untyped Filters helper methods apply the filter to every temporal
+		// value in the stream, whatever its concrete type
+		List<TemporalAccessor> seen = new ArrayList<>();
+		TemporalVisitor<TemporalAccessor> temporalVisitor = (value, visitor) -> {
+			seen.add(value);
+			visitor.visitTemporal(value);
+		};
+		VisitorFilter visitorFilter = Filters.visitTemporal(temporalVisitor);
+		String str = json.toString(doc, visitorFilter);
+		Assert.assertEquals(seen.size(), 2);
+		Assert.assertTrue(seen.contains(when));
+		Assert.assertTrue(seen.contains(day));
+		List<TemporalAccessor> seenParse = new ArrayList<>();
+		TemporalParser<TemporalAccessor> temporalParser = (type, parser) -> {
+			TemporalAccessor value = parser.parseTemporal(type);
+			seenParse.add(value);
+			return value;
+		};
+		ParserFilter parserFilter = Filters.parseTemporal(temporalParser);
+		MixedTemporalDoc roundTrip = json.fromString(str, MixedTemporalDoc.class, parserFilter);
+		Assert.assertEquals(seenParse.size(), 2);
+		Assert.assertTrue(seenParse.contains(when));
+		Assert.assertTrue(seenParse.contains(day));
+		Assert.assertEquals(roundTrip, doc);
+	}
+
+	@Test
+	public void testUuidFiltersViaFiltersHelper() throws IOException {
+		UUID id = UUID.randomUUID();
+		Instant when = Instant.parse("2024-05-31T12:34:56.789Z");
+		LanesDoc doc = LanesDoc.builder().id(id).when(when).build();
+		// the Filters helper methods produce UUID-lane filters that intercept
+		// only UUID values, leaving temporal values to flow through
+		List<UUID> seen = new ArrayList<>();
+		UuidVisitor uuidVisitor = (value, visitor) -> {
+			seen.add(value);
+			visitor.visitUUID(value);
+		};
+		VisitorFilter visitorFilter = Filters.visitUUID(uuidVisitor);
+		String str = json.toString(doc, visitorFilter);
+		Assert.assertEquals(seen, List.of(id));
+		List<UUID> seenParse = new ArrayList<>();
+		UuidParser uuidParser = parser -> {
+			UUID value = parser.parseUUID();
+			seenParse.add(value);
+			return value;
+		};
+		ParserFilter parserFilter = Filters.parseUUID(uuidParser);
+		LanesDoc roundTrip = json.fromString(str, LanesDoc.class, parserFilter);
+		Assert.assertEquals(seenParse, List.of(id));
+		Assert.assertEquals(roundTrip, doc);
+	}
+
+	@Test
+	public void testUuidVisitorRewriteViaFiltersHelper() throws IOException {
+		UUID id = UUID.randomUUID();
+		LanesDoc doc = LanesDoc.builder().id(id).when(Instant.parse("2024-05-31T12:34:56.789Z")).build();
+		// a filter produced by Filters.visitUUID can rewrite the value on the
+		// way out: the UUID is replaced by a deterministic name-based UUID
+		List<UUID> seen = new ArrayList<>();
+		UuidVisitor uuidVisitor = (value, visitor) -> {
+			seen.add(value);
+			visitor.visitUUID(UUID.nameUUIDFromBytes(uuidBytes(id)));
+		};
+		String str = json.toString(doc, Filters.visitUUID(uuidVisitor));
+		Assert.assertEquals(seen, List.of(id));
+		LanesDoc roundTrip = json.fromString(str, LanesDoc.class);
+		Assert.assertEquals(roundTrip.getId(), UUID.nameUUIDFromBytes(uuidBytes(id)));
+		Assert.assertNotEquals(roundTrip.getId(), id);
 	}
 
 	@Test

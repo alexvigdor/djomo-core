@@ -17,7 +17,10 @@ package com.bigcloud.djomo.test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.CharArrayWriter;
 import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -94,5 +97,30 @@ public class StreamTest {
 			}
 		}
 		Assert.assertEquals(count, objectCount);
+	}
+
+	@Test
+	public void testStaticTypeStreams() {
+		Json json = new Json();
+		List<String> listOne = List.of("a","b","c");
+		List<String> listTwo = List.of("a","b","c");
+		CharArrayWriter writer = new CharArrayWriter();
+		try(var jsonWriter = json.newJsonWriter(writer)){
+			jsonWriter.visit(listOne);
+			jsonWriter.visit(listTwo);
+		}
+		String jsonStr = writer.toString();
+		try(var jsonStream = json.readStream(jsonStr.getBytes(StandardCharsets.UTF_8), new StaticType<List<String>>() {})){
+			var results = jsonStream.toList();
+			Assert.assertEquals(results.size(), 2);
+			Assert.assertEquals(results.get(0), listOne);
+			Assert.assertEquals(results.get(1), listTwo);
+		}
+		try(var jsonStream = json.readStream(new ByteArrayInputStream(jsonStr.getBytes(StandardCharsets.UTF_8)), new StaticType<List<String>>() {})){
+			var results = jsonStream.toList();
+			Assert.assertEquals(results.size(), 2);
+			Assert.assertEquals(results.get(0), listOne);
+			Assert.assertEquals(results.get(1), listTwo);
+		}
 	}
 }
