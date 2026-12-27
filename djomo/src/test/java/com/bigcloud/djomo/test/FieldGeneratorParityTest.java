@@ -18,6 +18,8 @@ package com.bigcloud.djomo.test;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.temporal.TemporalAccessor;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import org.testng.Assert;
@@ -178,13 +180,7 @@ public class FieldGeneratorParityTest {
 	 */
 	@Test
 	public void testGeneratedFieldsActiveUnderMrJar() {
-		boolean fromJar = false;
-		try {
-			var location = Json.class.getProtectionDomain().getCodeSource().getLocation();
-			fromJar = location != null && String.valueOf(location).endsWith(".jar");
-		} catch (SecurityException ignored) {
-		}
-		if (Runtime.version().feature() < 24 || !fromJar) {
+		if (!generatorActive()) {
 			return;
 		}
 		Models models = new Models();
@@ -198,5 +194,73 @@ public class FieldGeneratorParityTest {
 		}
 		Assert.assertTrue(anyGenerated,
 				"expected generated field classes when running from MRJAR on JDK 24+");
+	}
+
+	/**
+	 * True when the JDK 24+ generator should be active: JDK 24+ with the djomo
+	 * classes loaded from the multi-release jar (the failsafe environment).
+	 */
+	private static boolean generatorActive() {
+		if (Runtime.version().feature() < 24) {
+			return false;
+		}
+		try {
+			var location = Json.class.getProtectionDomain().getCodeSource().getLocation();
+			return location != null && String.valueOf(location).endsWith(".jar");
+		} catch (SecurityException ignored) {
+			return false;
+		}
+	}
+
+	/** Bean shape with public fields covering the primitive value types. */
+	public static class PrimitiveProbeBean {
+		public int i;
+		public long l;
+		public double d;
+		public float f;
+		public boolean z;
+	}
+
+	/**
+	 * Regression guard for the primitive carve-out in the FieldGenerator loader
+	 * check: Class.forName throws ClassNotFoundException for primitive names,
+	 * so without an explicit isPrimitive() carve-out in resolvesByName every
+	 * primitive field silently falls back to the reflective path. That failure
+	 * is invisible to correctness tests and to the "at least one field is
+	 * generated" guard above (reference-typed fields still generate), so it
+	 * was only ever caught as a performance regression. This test pins the
+	 * generated path for primitive value types specifically: every primitive
+	 * field of a generation-eligible bean must be a generated class when the
+	 * generator is active, and values must round trip through it in every
+	 * environment.
+	 */
+	@Test
+	public void testPrimitiveFieldsGeneratedUnderMrJar() {
+		Models models = new Models();
+		ObjectModel<?> model = (ObjectModel<?>) models.get(PrimitiveProbeBean.class);
+		PrimitiveProbeBean bean = new PrimitiveProbeBean();
+		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("i", 1);
+		values.put("l", 2L);
+		values.put("d", 3.5);
+		values.put("f", 4.5f);
+		values.put("z", true);
+		// Values must round trip through the fields in every environment
+		for (Map.Entry<String, Object> e : values.entrySet()) {
+			Field f = field(models, PrimitiveProbeBean.class, e.getKey());
+			f.set(bean, e.getValue());
+			Assert.assertEquals(f.get(bean), e.getValue(), "field '" + e.getKey() + "'");
+		}
+		if (!generatorActive()) {
+			return;
+		}
+		// The loader check must resolve primitive value types: without the
+		// carve-out these fields silently use the reflective path
+		for (String key : values.keySet()) {
+			Field f = field(models, PrimitiveProbeBean.class, key);
+			Assert.assertTrue(f.getClass().getSimpleName().contains("DjomoField"),
+					"primitive field '" + key + "' must use the generated path when running "
+							+ "from MRJAR on JDK 24+, got " + f.getClass().getName());
+		}
 	}
 }

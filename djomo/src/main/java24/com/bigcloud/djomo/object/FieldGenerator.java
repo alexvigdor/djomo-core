@@ -314,16 +314,14 @@ final class FieldGenerator {
 		if (referenced == null) {
 			return false;
 		}
-		ClassLoader loader = referenced.getClassLoader();
-		if (loader == null) {
+		if (referenced.isPrimitive()) {
 			return true;
 		}
-		for (ClassLoader l = defining; l != null; l = l.getParent()) {
-			if (l == loader) {
-				return true;
-			}
+		try {
+			return Class.forName(referenced.getName(), false, defining) == referenced;
+		} catch (ClassNotFoundException e) {
+			return false;
 		}
-		return false;
 	}
 
 	private static void initTemporalType(CodeBuilder cob, ClassDesc genDesc, int modelSlot) {

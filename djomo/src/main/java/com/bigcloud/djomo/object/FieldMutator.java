@@ -127,7 +127,8 @@ public interface FieldMutator<T> {
 					callerModule.addReads(targetModule);
 				}
 				targetLookup = MethodHandles.privateLookupIn(method.getDeclaringClass(), lookup);
-			} catch (IllegalAccessException ignored) {
+			} catch (IllegalAccessException e) {
+				return ofMethodHandle(mh, targetType);
 			}
 		}
 
