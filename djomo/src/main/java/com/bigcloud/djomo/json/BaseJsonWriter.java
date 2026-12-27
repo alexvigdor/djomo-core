@@ -140,6 +140,14 @@ public abstract class BaseJsonWriter extends BaseVisitor implements AutoCloseabl
 		pos = p;
 	}
 
+	/**
+	 * When generating a top-level stream of json objects, call nextValue to
+	 * introduce an explicit newline delimiter between elements
+	 */
+	public void nextValue() {
+		append('\n');
+	}
+
 	@Override
 	public void visitNull() {
 		appendBareToken("null");

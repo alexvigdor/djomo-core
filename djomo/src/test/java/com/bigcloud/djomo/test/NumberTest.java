@@ -17,6 +17,7 @@ package com.bigcloud.djomo.test;
 
 import static org.testng.Assert.assertEquals;
 
+import java.io.CharArrayWriter;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -279,9 +280,12 @@ public class NumberTest {
 		int[] ints = { -1, 1, -12, 12, -123, 123, -1234, 1234, -12345, 124345, -123456, 123456, -12345657, 1234567,
 				-12345678, 12345678, -123456789, 123456789, -1234567890, 1234567890, -214_748_363, 214_748_363,
 				214_748_3639, -214_748_3639, -214_748_3643, 214_748_3643, Integer.MAX_VALUE };
-		StringWriter sw = new StringWriter();
-		for (var i : ints) {
-			sw.append(String.valueOf(i) + "\n");
+		CharArrayWriter sw = new CharArrayWriter();
+		try(var jsonWriter = json.newJsonWriter(sw)) {
+			for (var i : ints) {
+				jsonWriter.visitInt(i);
+				jsonWriter.nextValue();
+			}
 		}
 		try (var stream = json.readStream(new StringReader(sw.toString()), int.class)) {
 			assertEquals(stream.toArray(), Arrays.stream(ints).boxed().toArray());
@@ -302,9 +306,12 @@ public class NumberTest {
 				-1234567890123456789l, 1234567890123456789l, -922_337_203_685_477_5799l, 922_337_203_685_477_5799l,
 				-922_337_203_685_477_5801l, 922_337_203_685_477_5801l,
 				Long.MAX_VALUE };
-		StringWriter sw = new StringWriter();
-		for (var i : longs) {
-			sw.append(String.valueOf(i) + "\n");
+		CharArrayWriter sw = new CharArrayWriter();
+		try(var jsonWriter = json.newJsonWriter(sw)) {
+			for (var i : longs) {
+				jsonWriter.visitLong(i);
+				jsonWriter.nextValue();
+			}
 		}
 		try (var stream = json.readStream(new StringReader(sw.toString()), long.class)) {
 			assertEquals(stream.toArray(), Arrays.stream(longs).boxed().toArray());
