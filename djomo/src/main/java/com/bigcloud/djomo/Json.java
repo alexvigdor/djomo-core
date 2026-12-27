@@ -250,8 +250,9 @@ public class Json {
 				return (T) parser.parse();
 			}
 		}
+		Model<T> model = (Model<T>) models.get(destination.getClass());
 		try (var parser = newJsonParser(reader, destination, filters)) {
-			return (T) parser.parse(models.get(destination.getClass()));
+			return parser.parse(model);
 		}
 	}
 
@@ -322,7 +323,8 @@ public class Json {
 	 * stream.
 	 */
 	public <T> Stream<T> readStream(Reader reader, Class<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(reader, filters), models.get(type));
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(reader, filters), model);
 	}
 
 	/**
@@ -331,7 +333,8 @@ public class Json {
 	 * com.bigcloud.djomo.api.ParserFilterFactory...)}.
 	 */
 	public <T> Stream<T> readStream(Reader reader, StaticType<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(reader, filters), models.get(type)).map(type.getStaticType()::cast);
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(reader, filters), model);
 	}
 
 	/**
@@ -340,7 +343,8 @@ public class Json {
 	 * Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
 	 */
 	public <T> Stream<T> readStream(InputStream in, Class<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(in, filters), models.get(type));
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(in, filters), model);
 	}
 
 	/**
@@ -349,7 +353,8 @@ public class Json {
 	 * #readStream(Reader, Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
 	 */
 	public <T> Stream<T> readStream(InputStream in, StaticType<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(in, filters), models.get(type)).map(type.getStaticType()::cast);
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(in, filters), model);
 	}
 
 	/**
@@ -358,7 +363,8 @@ public class Json {
 	 * Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
 	 */
 	public <T> Stream<T> readStream(byte[] in, Class<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(in, filters), models.get(type));
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(in, filters), model);
 	}
 
 	/**
@@ -367,7 +373,8 @@ public class Json {
 	 * #readStream(Reader, Class, com.bigcloud.djomo.api.ParserFilterFactory...)}.
 	 */
 	public <T> Stream<T> readStream(byte[] in, StaticType<T> type, ParserFilterFactory... filters) {
-		return readStream(newJsonParser(in, filters), models.get(type)).map(type.getStaticType()::cast);
+		Model<T> model = models.get(type);
+		return readStream(newJsonParser(in, filters), model).map(type.getStaticType()::cast);
 	}
 
 	private <T> Stream<T> readStream(JsonParser parser, Model<T> model) {
