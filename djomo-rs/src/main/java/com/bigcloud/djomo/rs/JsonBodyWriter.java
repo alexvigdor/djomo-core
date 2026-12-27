@@ -71,7 +71,6 @@ public class JsonBodyWriter<T> extends JsonContext implements MessageBodyWriter<
 				indent = ind.value();
 			}
 		}
-		// System.out.println("Writing "+type.getName()+" with "+filters);
 		Json json = getJson(type);
 		VisitorFilterFactory[] filters = json.getAnnotationProcessor().visitorFilters(annotations);
 		if (filters.length == 0) {

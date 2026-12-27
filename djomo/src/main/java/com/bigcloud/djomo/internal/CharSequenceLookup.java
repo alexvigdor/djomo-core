@@ -84,8 +84,6 @@ public class CharSequenceLookup<T> {
 	}
 
 	private char[] prefix = null;
-	// todo would it be worth the add-time expense of copying array contents to make
-	// this field final?
 	private CharSequenceLookup<T>[] children = new CharSequenceLookup[95];
 	private T data;
 
@@ -158,7 +156,6 @@ public class CharSequenceLookup<T> {
 	 * and valid for the {@link #children} table.
 	 */
 	private void set(char[] cs, int pos, T data) {
-		// System.out.println("Lookup.set("+cs+", "+pos+") to "+this);
 		final int csl = cs.length;
 		if (prefix == null) {
 			// this node is empty, fill the prefix and data
