@@ -167,6 +167,10 @@
 					<sourceFileIncludes>
 						<sourceFileInclude>**/*.java</sourceFileInclude>
 					</sourceFileIncludes>
+					<additionalOptions>
+						<option>--add-modules=jdk.incubator.vector</option>
+						<option>--add-reads=com.bigcloud.djomo=jdk.incubator.vector</option>
+					</additionalOptions>
 				</configuration>
 			</plugin>
 		</plugins>

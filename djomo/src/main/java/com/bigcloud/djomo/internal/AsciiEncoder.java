@@ -20,7 +20,7 @@ public interface AsciiEncoder {
 	/**
 	 * Encodes a contiguous run of ASCII chars from {@code buf[cOff .. cOff + len)}
 	 * into {@code ubuf[bOff .. bOff + len)}, stopping at the first non-ASCII char
-	 * (> 127) or when {@code len} chars have been encoded.
+	 * (&gt; 127) or when {@code len} chars have been encoded.
 	 *
 	 * @return the number of ASCII chars encoded (0 .. len)
 	 */

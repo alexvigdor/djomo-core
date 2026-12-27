@@ -18,7 +18,7 @@ package com.bigcloud.djomo.internal;
 @FunctionalInterface
 public interface StringScanner {
 	/**
-	 * Scans buf[lpos .. lpos + len) for the first JSON special character (< 0x20,
+	 * Scans buf[lpos .. lpos + len) for the first JSON special character (&lt; 0x20,
 	 * '"', or '\\').
 	 *
 	 * @return index of the first special character, or lpos + len if none found

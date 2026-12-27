@@ -20,7 +20,7 @@ public interface AsciiDecoder {
 	/**
 	 * Decodes a contiguous run of ASCII bytes from {@code ubuf[uOff .. uOff + len)}
 	 * into {@code cbuf[cOff .. cOff + len)}, stopping at the first non-ASCII byte
-	 * (< 0) or when {@code len} bytes have been decoded.
+	 * (&lt; 0) or when {@code len} bytes have been decoded.
 	 *
 	 * @return the number of ASCII bytes decoded (0 .. len)
 	 */
