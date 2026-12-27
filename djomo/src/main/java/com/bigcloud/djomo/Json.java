@@ -83,9 +83,10 @@ import com.bigcloud.djomo.json.MergeJsonParser;
  * underlying output.
  * </p><p>
  * Stream handling: the read methods parse a single value, then close the source.  The readStream methods return a sequential
- * {@link java.util.stream.Stream} that consumes the source fully; close the stream, for example with try-with-resources, which
- * closes the parser and source.  With a bare {@link JsonParser}, how many values to parse is up to the owner; use
- * {@link JsonParser#hasValue()} to detect the end of the stream.
+ * {@link java.util.stream.Stream} that consumes the source fully, if the stream is fully traversed; it is the caller's 
+ * responsibility to close the stream, for example with try-with-resources, which closes the parser and source. 
+ * With a bare {@link JsonParser}, how many values to parse is up to the owner; use
+ * {@link JsonParser#hasValue()} to detect the end of the stream, and the caller must close the parser.
  * </p>
  * 
  * @author Alex Vigdor
